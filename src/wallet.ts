@@ -1,0 +1,148 @@
+import { today } from './gen/spec';
+import { BOX, ITEMS, SLOTS, STARTER, itemOf, roll, type BoxKind, type Drop, type Slot } from './items';
+import type { Paint } from './settings';
+
+/** Bolts, and what you own and wear. Kept in this browser; bolts only come from riding. */
+export interface Saved {
+  bolts: number;
+  owned: string[];
+  worn: Record<Slot, string>;
+  /** Day number of the last free box, and of the last daily map finished. */
+  freeDay: number;
+  rodeDay: number;
+  /** Won, but not looked at in the garage yet. */
+  unseen: string[];
+}
+export interface Finish { first: boolean; best: boolean; beatRoad: boolean; daily: boolean }
+export interface Pay { total: number; why: string }
+
+const KEY = 'bikle.wallet.v1';
+const START_BOLTS = 100;
+
+export class Wallet {
+  readonly owned: Set<string>;
+  readonly data: Saved;
+
+  constructor(saved: Partial<Saved> | null, oldPaint: Paint | null = null, private readonly store: (s: Saved) => void = () => {}) {
+    const known = (l: unknown): string[] => (Array.isArray(l) ? l.filter((i): i is string => itemOf.has(i as string)) : []);
+    this.owned = new Set([...Object.values(STARTER), ...known(saved?.owned)]);
+    const worn = { ...STARTER };
+    if (saved) {
+      for (const s of SLOTS) {
+        const id = saved.worn?.[s];
+        if (id && this.owned.has(id) && itemOf.get(id)!.slot === s) worn[s] = id;
+      }
+    } else if (oldPaint) {
+      // Colours picked before there were items: keep the closest thing to them.
+      for (const [slot, colour] of [['bike', oldPaint.bike], ['wheels', oldPaint.trim], ['suit', oldPaint.kit], ['helmet', oldPaint.helmet]] as const) {
+        worn[slot] = nearest(slot, colour);
+        this.owned.add(worn[slot]);
+      }
+    }
+    const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
+    this.data = { bolts: num(saved?.bolts, START_BOLTS), owned: [...this.owned], worn, freeDay: num(saved?.freeDay, 0), rodeDay: num(saved?.rodeDay, 0), unseen: known(saved?.unseen) };
+  }
+
+  private save(): void {
+    this.data.owned = [...this.owned];
+    this.store(this.data);
+  }
+
+  freeBox(day = today()): boolean {
+    return this.data.freeDay !== day;
+  }
+  price(kind: BoxKind): number {
+    return kind === 'daily' && this.freeBox() ? 0 : BOX[kind].price;
+  }
+  /** Pays for a box and opens it, or returns null if you can't afford it. Saved before anything is shown. */
+  open(kind: BoxKind, rnd: () => number = random): Drop | null {
+    const cost = this.price(kind);
+    if (cost > this.data.bolts) return null;
+    if (kind === 'daily' && cost === 0) this.data.freeDay = today();
+    this.data.bolts -= cost;
+    const d = roll(kind, this.owned, rnd);
+    this.data.bolts += d.refund;
+    if (d.fresh) {
+      this.owned.add(d.item.id);
+      this.data.unseen.push(d.item.id);
+    }
+    this.save();
+    return d;
+  }
+
+  wear(id: string): void {
+    const item = itemOf.get(id);
+    if (!item || !this.owned.has(id)) return;
+    this.data.worn[item.slot] = id;
+    this.save();
+  }
+  /** The new-item dot goes away once the shelf has been looked at. */
+  seen(slot: Slot): void {
+    const left = this.data.unseen.filter((i) => itemOf.get(i)!.slot !== slot);
+    if (left.length === this.data.unseen.length) return;
+    this.data.unseen = left;
+    this.save();
+  }
+
+  /** Bolts for a finished run. */
+  earn(f: Finish, day = today()): Pay {
+    let total = 10;
+    const why: string[] = [];
+    const extra = (n: number, w: string): void => {
+      total += n;
+      why.push(w);
+    };
+    if (f.best) extra(15, 'new best');
+    if (f.first) extra(25, 'first time here');
+    if (f.beatRoad) extra(10, 'beat the road');
+    if (f.daily && this.data.rodeDay !== day) {
+      this.data.rodeDay = day;
+      extra(40, 'today’s map');
+    }
+    this.data.bolts += total;
+    this.save();
+    return { total, why: why.join(', ') || 'for finishing' };
+  }
+
+  count(slot: Slot): [number, number] {
+    const all = ITEMS.filter((i) => i.slot === slot);
+    return [all.filter((i) => this.owned.has(i.id)).length, all.length];
+  }
+
+  /** The four colours other riders see next to your name. */
+  paint(): Paint {
+    const c = (s: Slot, k = 0): string => itemOf.get(this.data.worn[s])!.colours[k];
+    return { bike: c('bike'), trim: c('wheels'), kit: c('suit'), helmet: c('helmet') };
+  }
+}
+
+const rgb = (h: string): number[] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function nearest(slot: Slot, colour: string): string {
+  if (!/^#[0-9a-f]{6}$/i.test(colour)) return STARTER[slot];
+  const want = rgb(colour);
+  let best = STARTER[slot];
+  let far = Infinity;
+  for (const i of ITEMS) {
+    if (i.slot !== slot || i.rarity !== 'common') continue;
+    const d = rgb(i.colours[0]).reduce((s, v, k) => s + (v - want[k]) ** 2, 0);
+    if (d < far) (far = d), (best = i.id);
+  }
+  return best;
+}
+const random = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+
+export function loadWallet(oldPaint: Paint): Wallet {
+  let saved: Partial<Saved> | null = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null;
+  } catch {
+    // Unreadable: start again.
+  }
+  return new Wallet(saved && typeof saved === 'object' ? saved : null, oldPaint, (s) => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(s));
+    } catch {
+      // Private windows can refuse storage; you keep it until the page closes.
+    }
+  });
+}
