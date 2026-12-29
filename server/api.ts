@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { findMap, type Found } from '../src/gen/find';
-import { DIFFICULTIES, dailySpec, mapKey, today, type Difficulty, type MapSpec } from '../src/gen/spec';
+import { dailySpec, mapKey, today, type MapSpec } from '../src/gen/spec';
 import { Recorder } from '../src/ghost';
 import { replay } from '../src/replay';
 
@@ -58,14 +58,13 @@ export class Api {
     return f;
   }
 
-  private spec(q: { seed?: unknown; difficulty?: unknown; day?: unknown }): MapSpec | null {
+  private spec(q: { seed?: unknown; day?: unknown }): MapSpec | null {
     if (q.day !== undefined && q.day !== null && q.day !== '') {
       const day = Number(q.day);
       return Number.isInteger(day) && day >= 1 && day <= today() ? dailySpec(day) : null;
     }
     const seed = Number(q.seed);
-    if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295 || !DIFFICULTIES.includes(q.difficulty as Difficulty)) return null;
-    return { seed, difficulty: q.difficulty as Difficulty };
+    return Number.isInteger(seed) && seed >= 0 && seed <= 4294967295 ? { seed } : null;
   }
 
   private static rider(secret: unknown): string | null {

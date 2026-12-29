@@ -1,4 +1,4 @@
-import { DIFFICULTIES, LAYOUT_NAMES, THEME_NAMES, dailySpec, dayDate, layoutOf, mapHash, mapKey, mapName, nextMapIn, themeOf, today, wayName, type Difficulty, type MapSpec } from '../gen/spec';
+import { LAYOUT_NAMES, THEME_NAMES, dailySpec, dayDate, layoutOf, mapHash, mapKey, mapName, nextMapIn, themeOf, today, wayName, type MapSpec } from '../gen/spec';
 import { HALF } from '../gen/map';
 import { ACTIONS, ACTION_NAMES, defaultBindings, keyName, padIcon, refuseKey, stickIcon, type Action } from '../input/bindings';
 import { GAME } from '../name';
@@ -158,12 +158,11 @@ export class Menu {
     this.render('home', `<header class="plate">${LOGO}</header>
       <div class="tabs"><button data-a="daily" aria-pressed="${daily}">${ICONS.day}Daily</button><button data-a="random" aria-pressed="${!daily}">${ICONS.dice}Random</button></div>
       <div class="body">
-        ${daily ? '' : `<form class="pick"><input name="seed" aria-label="Seed" maxlength="40" autocomplete="off" spellcheck="false" value="${spec.seed}"><button type="button" data-a="new">${ICONS.dice}New map</button></form>
-        <div class="seg" role="group" aria-label="Difficulty">${DIFFICULTIES.map((d) => `<button data-d="${d}" aria-pressed="${d === spec.difficulty}">${title(d)}</button>`).join('')}</div>`}
+        ${daily ? '' : `<form class="pick"><input name="seed" aria-label="Seed" maxlength="40" autocomplete="off" spellcheck="false" value="${spec.seed}"><button type="button" data-a="new">${ICONS.dice}New map</button></form>`}
         <div class="picture${ready ? '' : ' busy'}">
           <canvas class="pic" width="640" height="640" role="img" aria-label="The map from above"></canvas>
           ${daily ? `<b class="badge">#${spec.day}</b><span class="pill">${old ? dateText(spec.day!) : '<span>New map in </span><b data-clock title="' + sameMoment() + '"></b>'}</span>` : ''}
-          <div class="plaque"><h2>${mapName(spec.seed)}</h2><i class="lv ${spec.difficulty}">${title(spec.difficulty)}</i><button class="share" data-a="share" aria-label="Copy a link to this map" title="Copy a link to this map">${ICONS.link}<span></span></button></div>
+          <div class="plaque"><h2>${mapName(spec.seed)}</h2><button class="share" data-a="share" aria-label="Copy a link to this map" title="Copy a link to this map">${ICONS.link}<span></span></button></div>
         </div>
         ${this.failed ? `<p class="note" role="alert">${this.failed}</p>` : ''}
         <button class="strip" data-a="board">${ICONS.cup}<span>Leaderboard</span><em data-rank></em></button>
@@ -180,17 +179,16 @@ export class Menu {
     this.on('play', () => this.hooks.play());
     this.on('daily', () => !daily && this.hooks.choose(dailySpec(today())));
     this.on('today', () => this.hooks.choose(dailySpec(today())));
-    this.on('random', () => daily && this.hooks.choose({ seed: anySeed(), difficulty: 'normal' }));
-    this.on('new', () => this.hooks.choose({ seed: anySeed(), difficulty: spec.difficulty }));
+    this.on('random', () => daily && this.hooks.choose({ seed: anySeed() }));
+    this.on('new', () => this.hooks.choose({ seed: anySeed() }));
     this.on('board', () => this.showBoard(this.spec));
     this.on('garage', () => this.shop.showGarage());
     this.on('boxes', () => this.shop.showBoxes());
     this.on('share', () => this.share());
-    this.sheet.querySelectorAll<HTMLElement>('[data-d]').forEach((b) => b.addEventListener('click', () => this.hooks.choose({ seed: spec.seed, difficulty: b.dataset.d as Difficulty })));
     const form = this.sheet.querySelector('form');
     const pick = (): void => {
       const seed = seedOf(form!.querySelector('input')!.value);
-      if (seed !== this.spec.seed) this.hooks.choose({ seed, difficulty: spec.difficulty });
+      if (seed !== this.spec.seed) this.hooks.choose({ seed });
     };
     form?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -366,7 +364,7 @@ export class Menu {
     const el = this.sheet.querySelector<HTMLElement>('.one')!;
     const r = resultOf(spec);
     el.innerHTML = `<div class="about"><canvas width="384" height="384"></canvas><div>
-        <h2>${mapName(spec.seed)}</h2><p>${LAYOUT_NAMES[layoutOf(spec.seed)]}, ${THEME_NAMES[themeOf(spec.seed)].toLowerCase()}<i class="lv ${spec.difficulty}">${title(spec.difficulty)}</i></p>
+        <h2>${mapName(spec.seed)}</h2><p>${LAYOUT_NAMES[layoutOf(spec.seed)]}, ${THEME_NAMES[themeOf(spec.seed)].toLowerCase()}</p>
         <p>Your best: <b>${r ? timeText(r.times[0]) : 'none yet'}</b></p>
         <button class="btn main" data-a="go">${ICONS.play}Ride</button></div></div>
       <ol class="rows"><li class="wait">Loading times…</li></ol>`;

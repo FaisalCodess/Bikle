@@ -33,7 +33,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   if (!r.ok) throw new Error(out.error ?? 'The leaderboard hit a problem.');
   return out;
 }
-const where = (s: MapSpec): object => (s.day ? { day: s.day } : { seed: s.seed, difficulty: s.difficulty });
+const where = (s: MapSpec): object => (s.day ? { day: s.day } : { seed: s.seed });
 
 export async function board(spec: MapSpec, fresh = false): Promise<Board> {
   const key = mapKey(spec);

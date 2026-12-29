@@ -2,8 +2,6 @@ import { Rng } from '../sim/rng';
 
 /** Raise this whenever a change would alter existing maps. Best times and ghosts are stored per version. */
 export const GEN_VERSION = 5;
-export const DIFFICULTIES = ['easy', 'normal', 'hard', 'extreme'] as const;
-export type Difficulty = (typeof DIFFICULTIES)[number];
 export const THEMES = ['meadow', 'copper', 'desert', 'frost', 'ember', 'blossom', 'jungle', 'moor'] as const;
 export type Theme = (typeof THEMES)[number];
 export const THEME_NAMES: Record<Theme, string> = { meadow: 'Green coast', copper: 'Copper woods', desert: 'Red desert', frost: 'Frozen isle', ember: 'Lava field', blossom: 'Blossom valley', jungle: 'Palm jungle', moor: 'Violet moor' };
@@ -34,7 +32,6 @@ export type SkyKind = (typeof SKIES)[number];
 
 export interface MapSpec {
   seed: number;
-  difficulty: Difficulty;
   /** Set for daily maps. */
   day?: number;
 }
@@ -99,12 +96,12 @@ export function dailySpec(day: number): MapSpec {
     do seed = Math.floor(rng.next() * 4294967296);
     while (TRAITS.some(([of], t) => recent[t].has(of(seed))));
     past.push(TRAITS.map(([of]) => of(seed)));
-    const r = rng.next();
-    days.push({ seed, day: next, difficulty: r < 0.25 ? 'easy' : r < 0.75 ? 'normal' : 'hard' });
+    days.push({ seed, day: next });
   }
   return { ...days[day - 1] };
 }
-export const mapKey = (s: MapSpec): string => `v${GEN_VERSION}.${s.seed}.${s.difficulty}`;
+/** Maps once came in four difficulties. The one that stayed was called normal: keeping its name here keeps everybody's times on it. */
+export const mapKey = (s: MapSpec): string => `v${GEN_VERSION}.${s.seed}.normal`;
 
 const FIRST: Record<Theme, string[]> = {
   meadow: ['Clover', 'Skylark', 'Harvest', 'Willow', 'Kestrel', 'Lantern'],
@@ -143,11 +140,11 @@ export function mapName(seed: number): string {
 }
 
 /** The part of the address after #, so a map can be shared as a link. */
-export const mapHash = (s: MapSpec): string => (s.day ? `#day=${s.day}` : `#map=${s.seed}-${s.difficulty}`);
+export const mapHash = (s: MapSpec): string => (s.day ? `#day=${s.day}` : `#map=${s.seed}`);
 export function parseHash(hash: string): MapSpec | null {
   const day = /^#day=(\d{1,5})$/.exec(hash);
   if (day) return Number(day[1]) >= 1 && Number(day[1]) <= today() ? dailySpec(Number(day[1])) : null;
-  const m = /^#map=(\d{1,10})-(\w+)$/.exec(hash);
-  if (!m || Number(m[1]) > 4294967295 || !DIFFICULTIES.includes(m[2] as Difficulty)) return null;
-  return { seed: Number(m[1]), difficulty: m[2] as Difficulty };
+  // Links from when maps had a difficulty still end in one.
+  const m = /^#map=(\d{1,10})(?:-(?:easy|normal|hard|extreme))?$/.exec(hash);
+  return m && Number(m[1]) <= 4294967295 ? { seed: Number(m[1]) } : null;
 }

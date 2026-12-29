@@ -11,8 +11,10 @@ it('headings match atan2', () => {
   for (let a = -3.1; a < 3.14; a += 0.05) expect(heading(Math.sin(a) * 7, Math.cos(a) * 7)).toBeCloseTo(a, 5);
 });
 it('links come back as the same map', () => {
-  for (const s of [dailySpec(3), { seed: 4294967295, difficulty: 'hard' as const }]) expect(parseHash(mapHash(s))).toEqual(s);
-  expect(parseHash('#map=99999999999-hard')).toBeNull();
+  for (const s of [dailySpec(3), { seed: 4294967295 }]) expect(parseHash(mapHash(s))).toEqual(s);
+  // Links from when maps had a difficulty
+  expect(parseHash('#map=5-hard')).toEqual({ seed: 5 });
+  expect(parseHash('#map=99999999999')).toBeNull();
   expect(parseHash('#map=5-silly')).toBeNull();
 });
 it('builds exactly the same map from the same seed', () => {
@@ -89,7 +91,7 @@ it('gives every island its own shape, shortcuts and sights', () => {
 }, 60000);
 it('never points at a shortcut', () => {
   for (const seed of [300, 5555, 77777]) {
-    const { map } = make({ seed, difficulty: 'normal' });
+    const { map } = make({ seed });
     const [road, near] = [map.road, (x: number, z: number): number => Math.min(...Array.from({ length: map.road.length / 2 }, (_, i) => Math.hypot(map.road[i * 2] - x, map.road[i * 2 + 1] - z)))];
     expect(road.length).toBeGreaterThan(400);
     for (const c of map.cuts) for (let k = 0; k < c.path.length / 2; k++) {
@@ -108,7 +110,7 @@ it('never points at a shortcut', () => {
 it('has hills over its caves that you can ride on, and room to ride underneath', () => {
   let caves = 0;
   for (const seed of [300, 5555, 77777, 469366688]) {
-    const { map } = make({ seed, difficulty: 'easy' });
+    const { map } = make({ seed });
     const world = new World(map);
     const list = [...map.stretches.filter((s) => s.kind === 'cave').map((s) => ({ path: map.road, y: map.roadY, from: s.from, to: s.to })), ...map.cuts.flatMap((c) => (c.roof ? [{ path: c.path, y: c.y, from: c.roof[0], to: c.roof[1] }] : []))];
     for (const { path, y, from, to } of list) {

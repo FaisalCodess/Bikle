@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTIES, layoutOf, roadless } from '../src/gen/spec';
+import { layoutOf, roadless } from '../src/gen/spec';
 import { BikeSim, Ev } from '../src/sim/bike';
 import { World, type Obstacle } from '../src/sim/world';
 import { make } from './helpers';
@@ -13,13 +13,13 @@ const lip = (o: Obstacle): { x: number; z: number; dx: number; dz: number } => {
 const seeds = Array.from({ length: 40 }, (_, i) => 300 + i * 15485863).filter((s) => !roadless(layoutOf(s)));
 
 describe('ramps', () => {
-  for (const difficulty of DIFFICULTIES) {
-    it(`can all be cleared by jumping at full speed, ${difficulty}`, () => {
+  for (let batch = 0; batch < 4; batch++) {
+    it(`can all be cleared by jumping at full speed, batch ${batch + 1}`, () => {
       const bad: string[] = [];
       let n = 0;
       for (let i = 0; i < 8; i++) {
-        const seed = seeds[i];
-        const { map } = make({ seed, difficulty });
+        const seed = seeds[batch * 8 + i];
+        const { map } = make({ seed });
         const world = new World(map);
         for (const o of map.obstacles) {
           if (o.look !== 'ramp') continue;

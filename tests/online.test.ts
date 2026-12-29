@@ -10,7 +10,7 @@ import { BikeSim } from '../src/sim/bike';
 import { quantise } from '../src/sim/input';
 import { Pilot } from '../src/sim/pilot';
 
-const spec = { seed: 77, difficulty: 'normal' as const };
+const spec = { seed: 77 };
 const paint = { bike: '#ffc224', trim: '#ff6a2b', kit: '#1d9a93', helmet: '#fff6e2' };
 const rider = (c: string): string => c.repeat(32);
 let found: Found;

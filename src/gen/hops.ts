@@ -19,7 +19,6 @@ interface Site {
   ry: Float32Array;
   ns: number;
   tall: boolean;
-  hard: boolean;
   roadDist(x: number, z: number): number;
   shape(x: number, z: number, r: number, to: (x: number, z: number, h: number) => number): void;
 }
@@ -29,7 +28,7 @@ interface Site {
  * one the robot can make. Then dozens more are scattered in between, close enough to jump to: the quick way is over those.
  */
 export function stepStones(site: Site): Hops | null {
-  const { rng, rules, road, ry, ns, tall, hard, roadDist, shape } = site;
+  const { rng, rules, road, ry, ns, tall, roadDist, shape } = site;
   const n = road.length / 2;
   const height = (x: number, z: number): number => (tall ? 15 + (noise2(x / 130, z / 130, ns + 50) - 0.5) * 16 : 4.2 + (noise2(x / 120, z / 120, ns + 50) - 0.35) * 7);
   const isle = (x: number, z: number, r: number, top: number): void => {
@@ -58,7 +57,7 @@ export function stepStones(site: Site): Hops | null {
   let lip = FIRST;
   const last = n - LAST;
   for (;;) {
-    const hop = Math.round(hard ? rng.range(4, 5.9) : rng.range(3.6, 5.2));
+    const hop = Math.round(rng.range(3.6, 5.2));
     const next = lip + hop;
     let long = Math.round(rng.next() < 0.7 ? rng.range(3.6, 5.5) : rng.range(6, 11));
     // Never take off in a bend.

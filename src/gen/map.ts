@@ -63,12 +63,13 @@ const BED = -5;
 export const MOUTH = 2.2;
 const ROW = CELLS + 1;
 const GRADE = 0.3; // steepest the road gets
+/** Any number will do, but another one changes every map. */
+const SALT = Math.imul(5, 0x51ed270b);
 
 /** Same spec and attempt, same map, on every computer. Returns null if this attempt has a flaw. */
 export function generateMap(spec: MapSpec, attempt = 0): MapData | null {
-  const rules = RULES[spec.difficulty];
-  const salt = Math.imul('easynormalhardextreme'.indexOf(spec.difficulty) + 1, 0x51ed270b);
-  const seed = (spec.seed ^ salt ^ Math.imul(attempt, 0x2545f491)) | 0;
+  const rules = RULES;
+  const seed = (spec.seed ^ SALT ^ Math.imul(attempt, 0x2545f491)) | 0;
   const rng = new Rng(seed);
   const theme = themeOf(spec.seed);
   const layout = layoutOf(spec.seed);
@@ -432,10 +433,10 @@ export function generateMap(spec: MapSpec, attempt = 0): MapData | null {
     }
   };
   const stretches: Stretch[] = [];
-  const chain = bare ? stepStones({ rng, rules, road, ry, ns, tall: layout === 'pillars', roadDist, shape, hard: spec.difficulty === 'hard' || spec.difficulty === 'extreme' }) : null;
+  const chain = bare ? stepStones({ rng, rules, road, ry, ns, tall: layout === 'pillars', roadDist, shape }) : null;
   if (bare && !chain) return null;
   for (let i = 3; i < n - 3; i++) if (!bare && (i < FIRST + 1 || i > n - LAST - 2) && natural(road[i * 2], road[i * 2 + 1]) <= 1.6) return null;
-  const ends = planEnds({ rng, rules, difficulty: spec.difficulty, road, ry, ns, starts: startsOf(spec.seed), goals: goalsOf(spec.seed), shape });
+  const ends = planEnds({ rng, rules, road, ry, ns, starts: startsOf(spec.seed), goals: goalsOf(spec.seed), shape });
   // Every day has a start and a goal of its own in mind. Look for land that suits both before settling for others.
   if (attempt < 5 && (ends.start !== startsOf(spec.seed)[0] || ends.goal !== goalsOf(spec.seed)[0])) return null;
   const busy = (from: number, to: number, gap = 6): boolean => stretches.some((s) => from < s.to + gap && to > s.from - gap) || gaps.some((g) => from < g.at + 16 + gap && to > g.at - 12 - gap);

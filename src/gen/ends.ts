@@ -5,7 +5,7 @@ import type { Kit } from './kit';
 import type { Gap, Pond, Stretch } from './map';
 import { heading, radiusAt, STEP } from './road';
 import type { Rules } from './rules';
-import type { Difficulty, GoalKind, StartKind } from './spec';
+import type { GoalKind, StartKind } from './spec';
 
 /** Road points kept free at either end for whatever stands there. */
 export const FIRST = 26;
@@ -39,7 +39,6 @@ export interface Ends {
 export interface EndSite {
   rng: Rng;
   rules: Rules;
-  difficulty: Difficulty;
   road: Float32Array;
   ry: Float32Array;
   ns: number;
@@ -192,7 +191,7 @@ export function planEnds(site: EndSite): Ends {
   // --- The goal ---
   const lip = gi - 6;
   /** Where the far side of the last jump begins. */
-  const land = lip + (site.difficulty === 'extreme' ? 6 : site.difficulty === 'hard' ? 5 : 4);
+  const land = lip + 4;
   const from = n - LAST;
   /** Brings the road to `top` at the lip, level for the last few metres. False if that would be too steep. */
   const climb = (top: number, flat = 5, to = lip): boolean => {
@@ -245,17 +244,14 @@ export function planEnds(site: EndSite): Ends {
       return true;
     },
     isle() {
-      const two = site.difficulty !== 'easy';
-      const first = two ? lip - 12 : lip;
+      const first = lip - 12;
       if (wet < 24 || !climb(5.2, 4, first)) return false;
       sea(first, n - 1, wet);
-      if (two) {
-        islet(first + 5, lip - 1, 12, 4.2, 6);
-        jump(first, 29);
-        ends.air.push([first + 1, first + 3]);
-        ends.steep.push([first, lip + 1, 4]);
-        ends.shelf.push([first + 4, lip, -1.5]);
-      }
+      islet(first + 5, lip - 1, 12, 4.2, 6);
+      jump(first, 29);
+      ends.air.push([first + 1, first + 3]);
+      ends.steep.push([first, lip + 1, 4]);
+      ends.shelf.push([first + 4, lip, -1.5]);
       islet(land + 1, gi + 8, 17, 4.2, 9);
       ends.air.push([lip + 1, land - 1]);
       ends.steep.push([land - 1, n, 5]);

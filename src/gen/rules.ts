@@ -1,12 +1,8 @@
-import type { Difficulty, Layout } from './spec';
+import type { Layout } from './spec';
 
 export interface Rules { half: number; swing: [number, number]; legs: [number, number]; rivers: [number, number]; width: [number, number]; mesas: number; drops: number; gaps: number; gap: number; trees: number; rocks: number; walls: number; clutter: number; ramps: number; trail: number }
-export const RULES: Record<Difficulty, Rules> = {
-  easy: { half: 7.5, swing: [80, 170], legs: [3, 4], rivers: [1, 2], width: [18, 25], mesas: 2, drops: 1, gaps: 0, gap: 0, trees: 1250, rocks: 210, walls: 5, clutter: 9, ramps: 6, trail: 4.8 },
-  normal: { half: 6.5, swing: [110, 220], legs: [3, 5], rivers: [2, 2], width: [23, 30], mesas: 3, drops: 1, gaps: 1, gap: 18, trees: 1350, rocks: 260, walls: 8, clutter: 14, ramps: 6, trail: 4.3 },
-  hard: { half: 5.5, swing: [130, 250], legs: [4, 5], rivers: [2, 3], width: [27, 34], mesas: 4, drops: 2, gaps: 2, gap: 24, trees: 1400, rocks: 300, walls: 10, clutter: 19, ramps: 5, trail: 3.8 },
-  extreme: { half: 4.5, swing: [150, 270], legs: [4, 5], rivers: [3, 3], width: [30, 36], mesas: 5, drops: 2, gaps: 3, gap: 29, trees: 1450, rocks: 340, walls: 12, clutter: 23, ramps: 5, trail: 3.4 },
-};
+/** The same for every map. */
+export const RULES: Rules = { half: 6.5, swing: [110, 220], legs: [3, 5], rivers: [2, 2], width: [23, 30], mesas: 3, drops: 1, gaps: 1, gap: 18, trees: 1350, rocks: 260, walls: 8, clutter: 14, ramps: 6, trail: 4.3 };
 
 /** The outline of the island. The road always keeps a strip of land around it, whatever the shape. */
 export type Shore = 'oval' | 'star' | 'bite' | 'shards' | 'slim' | 'lagoon' | 'none';
@@ -22,7 +18,7 @@ export interface Land {
   /** Stretches of road keep at least this far apart. */
   apart: number;
   rivers: boolean;
-  drops: number; // added to the difficulty's own
+  drops: number; // added to the ones in RULES
   mesas: number; // likewise
   ponds: [number, number];
   /** How far the coast wanders: 0 is a neat outline. */
