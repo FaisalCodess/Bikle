@@ -1,8 +1,9 @@
 import { clamp } from '../sim/dmath';
 import { Engine } from './engine';
-import { Music } from './music';
+import { Music, type Mood } from './music';
+import { UI, type UiName } from './ui';
 
-type Name = 'splash' | 'land' | 'wood' | 'crash' | 'flip' | 'finish' | 'rattle' | 'reveal';
+type Name = UiName | 'splash' | 'land' | 'wood' | 'crash' | 'flip' | 'finish' | 'rattle' | 'reveal';
 
 /** All sounds are synthesised into buffers at start-up; nothing is downloaded. */
 export class Sound {
@@ -14,8 +15,9 @@ export class Sound {
   private volume = 0.7;
   private engineVolume = 0.7;
   private musicVolume = 0.7;
+  private effects = 1;
   private music: Music | null = null;
-  private calm = false;
+  private mood: Mood = 'menu';
   engine: Engine | null = null;
 
   /** Browsers only allow audio after a click or key press. */
@@ -56,6 +58,8 @@ export class Sound {
     });
     this.bank.reveal = make(2.2, (t, n) => [0, 4, 7, 11, 14].reduce((s, m, i) => s + bell(t * 0.75, 440 * 2 ** (m / 12), i * 0.05), 0) * 0.8 + n() * Math.exp(-14 * t) * 0.9);
 
+    for (const name of Object.keys(UI) as UiName[]) this.bank[name] = make(UI[name].secs, UI[name].at(ctx.sampleRate));
+
     const loop = ctx.createBufferSource();
     loop.buffer = make(3, (_, n) => n());
     loop.loop = true;
@@ -70,20 +74,28 @@ export class Sound {
     this.engine.volume = this.engineVolume;
     this.music = new Music(ctx, this.master);
     this.music.setVolume(this.musicVolume);
-    this.music.play(this.calm);
+    this.music.play(this.mood);
   }
 
-  /** Menu music on or off. Remembered until sound is allowed to start. */
-  soothe(on: boolean): void {
-    this.calm = on;
-    this.music?.play(on);
+  /** The music never stops; it changes with what you are doing. Remembered until sound is allowed to start. */
+  feel(mood: Mood): void {
+    this.mood = mood;
+    this.music?.play(mood);
+  }
+  /** A crash knocks the music back for a moment, and boost opens it up. */
+  stun(on: boolean): void {
+    this.music?.stun(on);
+  }
+  lift(on: boolean): void {
+    this.music?.lift(on);
   }
   /** Silence everything while the page is out of sight. */
   sleep(on: boolean): void {
     void (on ? this.ctx?.suspend() : this.ctx?.resume());
   }
 
-  setVolume(v: number, engine: number, music: number): void {
+  setVolume(v: number, engine: number, music: number, effects: number): void {
+    this.effects = effects;
     this.volume = v;
     this.engineVolume = engine;
     this.musicVolume = music;
@@ -93,14 +105,19 @@ export class Sound {
   }
 
   play(name: Name, gain: number, rate = 1): void {
-    if (!this.ctx || this.volume === 0) return;
+    if (!this.ctx || this.volume === 0 || this.effects === 0) return;
     const src = this.ctx.createBufferSource();
     src.buffer = this.bank[name];
     src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
     const g = this.ctx.createGain();
-    g.gain.value = gain;
+    g.gain.value = gain * this.effects;
     src.connect(g).connect(this.master);
     src.start();
+  }
+
+  /** A sound of the menu, at the loudness it was made for. */
+  ui(name: UiName, rate = 1): void {
+    this.play(name, UI[name].loud, rate);
   }
 
   wind(speed: number): void {

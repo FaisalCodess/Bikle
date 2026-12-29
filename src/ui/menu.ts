@@ -6,12 +6,16 @@ import type { Input, MenuMove } from '../input/input';
 import { board, type Board } from '../online';
 import { PAINT, saveSettings, type Settings } from '../settings';
 import { DT } from '../sim/tuning';
-import { resultOf } from '../store';
+import type { UiName } from '../audio/ui';
+import type { Quests } from '../quests';
+import { isSaved, resultOf, savedMaps, toggleSaved } from '../store';
+import { PitBoard, countdown } from './pit';
 import { BOLT, Shop, type ShopHooks } from './shop';
+import { trace, type Line } from './trace';
 
 const wheel = '<svg viewBox="0 0 44 44" aria-hidden="true"><g fill="none" stroke="#ffb534"><circle cx="22" cy="22" r="16.5" stroke-width="8"/><path d="M22 22L22 8M22 22l12 7M22 22l-12 7" stroke-width="3"/></g><circle cx="22" cy="22" r="3.6" fill="#ffb534"/></svg>';
 // The wheel is the dot on the i.
-const LOGO = `<h1 class="logo" aria-label="${GAME}">B<span class="i">\u0131${wheel}</span>kle</h1>`;
+const LOGO = `<span class="logo">B<span class="i">\u0131${wheel}</span>kle</span>`;
 const icon = (d: string): string => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
 const ICONS = {
   day: icon('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
@@ -27,10 +31,19 @@ const ICONS = {
   user: icon('<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.800-5.800 7.500-5.800s6.700 1.800 7.500 5.800"/>'),
   ghost: icon('<path d="M5 20V11a7 7 0 0 1 14 0v9l-2.400-1.800L14.300 20 12 18.200 9.700 20l-2.300-1.800zM9.500 11h.01M14.500 11h.01"/>'),
   again: icon('<path d="M4.500 12a7.500 7.500 0 1 0 2.400-5.500M4.500 3.500v4h4"/>'),
+  mark: icon('<path d="M6.500 3.500h11v17L12 16l-5.500 4.500z"/>'),
+  next: icon('<path d="M9.500 5.500L16 12l-6.500 6.500"/>'),
+  full: icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  flag: icon('<path d="M5 21V4M5 4.500h14l-3 4.500 3 4.500H5"/>'),
+  bars: '<svg class="ico eq" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="4" height="16" rx="1.500"/><rect x="10" y="4" width="4" height="16" rx="1.500"/><rect x="17" y="4" width="4" height="16" rx="1.500"/><path d="M3 21L21 3" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg>',
   map: icon('<path d="M3.500 6.500l5.500-2.500 6 2.500 5.500-2.500v13.500L15 20l-6-2.500L3.500 20zM9 4v13.500M15 6.500V20"/>'),
 };
 
 export interface MenuHooks extends ShopHooks {
+  quests: Quests;
+  sound(name: UiName, rate?: number): void;
+  /** Blip the engine of the parked bike. */
+  rev(): void;
   play(): void;
   restart(): void;
   /** Give up this run and go back to the start screen. */
@@ -40,14 +53,14 @@ export interface MenuHooks extends ShopHooks {
   choose(spec: MapSpec): void;
   picture(spec: MapSpec): Promise<Uint8ClampedArray>;
   /** The map on screen, or null while one is being built. */
-  current(): { spec: MapSpec; preview: Uint8ClampedArray; start: Spot; goal: Spot; bike: Spot & { heading: number }; roadTicks: number } | null;
+  current(): { spec: MapSpec; preview: Uint8ClampedArray; start: Spot; goal: Spot; bike: Spot & { heading: number }; roadTicks: number; line: Line | null } | null;
   /** Ride against somebody from the leaderboard. */
   race(spec: MapSpec, id: number): Promise<void>;
   /** Whose ghost is out there, if it isn't your own. */
   rival(): string;
 }
 interface Spot { x: number; z: number }
-export type Page = 'home' | 'pause' | 'settings' | 'board' | 'garage' | 'boxes';
+export type Page = 'none' | 'home' | 'pause' | 'settings' | 'board' | 'garage' | 'boxes';
 
 const title = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** The new map is the same moment for everyone, so say when that is here. */
@@ -70,6 +83,8 @@ function seedOf(text: string): number {
   for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
   return h >>> 0;
 }
+/** A dirt bike's number plate, with the day on it. */
+const plate = (day: number): string => `<svg class="number" viewBox="0 0 100 80" role="img" aria-label="Map of day ${day}"><path d="M13 4h74q10 0 9 10l-7 50q-1.500 11-12 12-27 2-54 0-10.500-1-12-12L4 14Q3 4 13 4z" fill="#ffb534" stroke="#241a2a" stroke-width="6"/><path d="M15 11h70" stroke="#fff3dc" stroke-width="3" stroke-linecap="round" opacity=".7"/><circle cx="15" cy="20" r="3" fill="#241a2a"/><circle cx="85" cy="20" r="3" fill="#241a2a"/><text x="50" y="${day > 99 ? 58 : 62}" text-anchor="middle" font-size="${day > 999 ? 34 : day > 99 ? 42 : 52}" font-weight="800" letter-spacing="-3" fill="#241a2a">${day}</text></svg>`;
 const anySeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
 
 /** Every screen that isn't the ride itself. */
@@ -82,36 +97,72 @@ export class Menu {
   private readonly shop: Shop;
   /** The map open in the leaderboard window. */
   private shown: MapSpec;
+  /** The shelf of saved maps is open instead of the map. */
+  private shelf = false;
+  private tab = 0;
+  private leaving = 0;
+  private readonly brand = document.getElementById('brand')!;
+  private readonly corner = document.getElementById('tools')!;
+  private readonly pit: PitBoard;
 
   constructor(private readonly settings: Settings, private readonly input: Input, private readonly hooks: MenuHooks, private spec: MapSpec) {
     this.shown = spec;
     this.shop = new Shop(this, hooks, ICONS);
+    this.pit = new PitBoard(document.getElementById('pit')!, hooks.quests, (from, n) => this.reward(from, n));
+    this.brand.innerHTML = `<button data-snd="none" aria-label="${GAME}: main menu">${LOGO}<em>${ICONS.back}Main menu</em></button>`;
+    this.brand.querySelector('button')!.addEventListener('click', () => this.goHome());
+    this.listen();
     input.onMenu = (m) => this.move(m);
     setInterval(() => this.clock(), 1000);
-    const corner = document.getElementById('tools')!;
-    corner.innerHTML = `<button class="tool purse" data-t="boxes" aria-label="Your bolts">${BOLT}<span></span></button><button class="tool name" data-t="name" aria-label="Your name">${ICONS.user}<span></span></button><button class="tool" data-t="settings" aria-label="Settings">${ICONS.gear}</button>`;
+    const { corner } = this;
+    corner.innerHTML = `<button class="tool purse" data-t="boxes" aria-label="Your Bikles">${BOLT}<span></span></button><button class="tool flag" data-t="quests" aria-label="Today’s quests">${ICONS.flag}<span></span></button><button class="tool name" data-t="name" aria-label="Your name">${ICONS.user}<span></span></button><button class="tool music" data-t="music" data-snd="none" title="Music (M)">${ICONS.bars}</button>${document.fullscreenEnabled ? `<button class="tool full" data-t="full" aria-label="Full screen" title="Full screen (F)">${ICONS.full}</button>` : ''}<button class="tool" data-t="settings" aria-label="Settings">${ICONS.gear}</button>`;
+    corner.querySelector('[data-t=music]')!.addEventListener('click', () => this.toggleMusic());
+    corner.querySelector('[data-t=full]')?.addEventListener('click', () => this.toggleFull());
+    corner.querySelector('[data-t=quests]')!.addEventListener('click', () => this.root.classList.toggle('pit-up'));
     corner.querySelector('[data-t=settings]')!.addEventListener('click', () => (this.page === 'settings' ? this.show() : this.showSettings()));
     corner.querySelector('[data-t=boxes]')!.addEventListener('click', () => this.base === 'home' && this.page !== 'boxes' && this.shop.showBoxes());
     corner.querySelector('[data-t=name]')!.addEventListener('click', () => {
       this.showSettings();
       this.sheet.querySelector<HTMLInputElement>('[data-s=name]')!.select();
     });
-    // A click beside a window closes it.
+    // A click beside a window closes it; beside the first one, it revs the bike standing there.
+    let from = [0, 0];
+    this.root.addEventListener('pointerdown', (e) => (from = [e.clientX, e.clientY]));
     this.root.addEventListener('click', (e) => {
-      if (e.target === this.root && this.page === 'board') this.show();
+      if (e.target !== this.root) return;
+      if (this.root.classList.contains('pit-up')) return this.root.classList.remove('pit-up');
+      if (this.page === 'board') {
+        hooks.sound('back');
+        this.show();
+      } else if (this.page === 'home' && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6) hooks.rev();
     });
   }
 
   get open(): boolean {
-    return !this.root.hidden;
+    return !this.root.hidden && !this.leaving;
   }
 
   hide(): void {
     this.input.capture = null;
-    this.root.hidden = true;
+    if (!this.open) return;
+    // The ride has already begun; the menu only slides out of its way.
+    this.root.classList.add('leaving');
+    this.root.inert = true;
+    this.leaving = setTimeout(() => {
+      this.stay();
+      this.root.hidden = true;
+    }, 240) as unknown as number;
+  }
+  private stay(): void {
+    clearTimeout(this.leaving);
+    this.leaving = 0;
+    this.root.classList.remove('leaving', 'pit-up');
+    this.root.inert = false;
   }
 
   show(page: 'home' | 'pause' = this.base): void {
+    if (this.leaving || this.root.hidden) this.page = 'none';
+    this.stay();
     this.root.hidden = false;
     this.input.capture = null;
     this.base = page;
@@ -127,11 +178,105 @@ export class Menu {
   }
 
   render(page: Page, html: string): void {
+    const fresh = page !== this.page;
     this.page = page;
     this.root.dataset.page = page;
     this.sheet.innerHTML = html;
-    document.querySelector('#tools .name span')!.textContent = this.settings.name;
-    document.querySelector('#tools .purse span')!.textContent = this.hooks.wallet.data.bolts.toLocaleString();
+    // A new window rolls in; the same one just changes.
+    if (fresh) {
+      this.sheet.classList.remove('in');
+      void this.sheet.offsetWidth;
+      this.sheet.classList.add('in');
+    }
+    if (page === 'home') this.pit.draw();
+    else this.root.classList.remove('pit-up');
+    this.numbers();
+  }
+
+  /** The buttons in the top corner. */
+  private numbers(): void {
+    const { corner, settings: s } = this;
+    const q = this.hooks.quests;
+    corner.querySelector('.name span')!.textContent = s.name;
+    corner.querySelector('.purse span')!.textContent = this.hooks.wallet.data.bolts.toLocaleString();
+    corner.querySelector('.flag span')!.textContent = `${q.finished}/${q.list.length}`;
+    corner.querySelector('.flag')!.classList.toggle('ready', q.waiting > 0);
+    const m = corner.querySelector('.music')!;
+    m.setAttribute('aria-pressed', String(s.musicOn));
+    m.setAttribute('aria-label', s.musicOn ? 'Turn the music off' : 'Turn the music on');
+  }
+
+  /** The logo: home from anywhere. Already there, it revs the bike. */
+  private goHome(): void {
+    if (this.shop.opening) return;
+    if (this.page === 'home' && !this.shelf) return this.hooks.rev();
+    this.hooks.sound('back');
+    this.shelf = false;
+    if (this.base === 'pause') this.hooks.leave();
+    else this.show('home');
+  }
+
+  toggleMusic(): void {
+    this.settings.musicOn = !this.settings.musicOn;
+    this.save();
+    this.numbers();
+    this.hooks.sound(this.settings.musicOn ? 'on' : 'off');
+    if (this.page === 'settings') this.showSettings();
+  }
+  toggleFull(): void {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
+
+  /** Every button makes a sound. What kind follows from what it does; `data-snd` picks another one. */
+  private listen(): void {
+    const { sound } = this.hooks;
+    const kinds: Record<string, UiName> = { back: 'back', done: 'back', home: 'back', daily: 'tab', random: 'tab', saved: 'tab', new: 'dice', board: 'open', garage: 'open', boxes: 'open', name: 'open', settings: 'open', quests: 'open', wear: 'on', share: 'on' };
+    const button = (e: Event): HTMLElement | null => (e.target instanceof Element ? e.target.closest<HTMLElement>('button') : null);
+    addEventListener('click', (e) => {
+      const b = button(e);
+      if (b) {
+        const d = b.dataset;
+        const name = d.snd ?? (d.a === 'play' || d.a === 'restart' ? 'none' : kinds[d.a ?? d.t ?? ''] ?? (d.slot || d.kind || d.m ? 'tab' : 'tap'));
+        if (name !== 'none') sound(name as UiName);
+      } else if (e.target instanceof HTMLInputElement && e.target.type === 'checkbox') sound(e.target.checked ? 'on' : 'off');
+      else if (e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && e.target.type === 'text')) sound('tap');
+    }, true);
+    let over: Element | null = null;
+    addEventListener('pointerover', (e) => {
+      const b = button(e);
+      if (b !== over && b && e.pointerType === 'mouse' && !(b as HTMLButtonElement).disabled) sound('hover');
+      over = b;
+    });
+    let last = 0;
+    addEventListener('input', (e) => {
+      const el = e.target;
+      if (!(el instanceof HTMLInputElement) || el.type !== 'range' || performance.now() - last < 45) return;
+      last = performance.now();
+      // Higher as it goes up
+      sound('tick', 0.75 + (0.6 * (Number(el.value) - Number(el.min))) / (Number(el.max) - Number(el.min)));
+    });
+  }
+
+  /** Bikles fly from the pit board into your purse. */
+  private reward(from: DOMRect, n: number): void {
+    this.hooks.sound('coins');
+    this.numbers();
+    const purse = this.corner.querySelector<HTMLElement>('.purse')!;
+    const to = purse.getBoundingClientRect();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (let i = 0; i < Math.min(12, Math.ceil(n / 7)); i++) {
+      const c = document.createElement('i');
+      c.className = 'fly';
+      c.innerHTML = BOLT;
+      document.body.append(c);
+      const [x, y] = [from.x + Math.random() * from.width, from.y + Math.random() * from.height];
+      const [tx, ty] = [to.x + 20, to.y + to.height / 2];
+      const [mx, my] = [(x + tx) / 2 - 60 - Math.random() * 120, Math.min(y, (y + ty) / 2) - Math.random() * 90];
+      const at = (a: number, b: number, s: number, r: number): string => `translate(${a}px, ${b}px) scale(${s}) rotate(${r}deg)`;
+      c.animate([{ transform: at(x, y, 0.4, 0) }, { transform: at(mx, my, 1.25, 200), offset: 0.45 }, { transform: at(tx, ty, 0.7, 420) }], { duration: 620 + i * 45, delay: i * 28, easing: 'cubic-bezier(.4,.1,.5,1)', fill: 'backwards' }).onfinish = () => c.remove();
+    }
+    purse.animate([{ scale: 1 }, { scale: 1.16 }, { scale: 1 }], { duration: 260, delay: 640, iterations: 2 });
   }
 
   /** The dark strip across the top of every window but the first. */
@@ -155,31 +300,56 @@ export class Menu {
     const ready = this.hooks.current() !== null;
     const daily = spec.day !== undefined;
     const old = daily && spec.day !== today();
-    this.render('home', `<header class="plate">${LOGO}</header>
-      <div class="tabs"><button data-a="daily" aria-pressed="${daily}">${ICONS.day}Daily</button><button data-a="random" aria-pressed="${!daily}">${ICONS.dice}Random</button></div>
-      <div class="body">
-        ${daily ? '' : `<form class="pick"><input name="seed" aria-label="Seed" maxlength="40" autocomplete="off" spellcheck="false" value="${spec.seed}"><button type="button" data-a="new">${ICONS.dice}New map</button></form>`}
+    const tab = this.shelf ? 2 : daily ? 0 : 1;
+    const best = resultOf(spec);
+    const c = this.hooks.current();
+    this.render('home', `<nav class="tabs" style="--from:${this.tab};--to:${tab}"><i class="knob"></i><button data-a="daily" aria-pressed="${tab === 0}">${ICONS.day}Daily</button><button data-a="random" aria-pressed="${tab === 1}">${ICONS.dice}Random</button><button data-a="saved" aria-pressed="${tab === 2}">${ICONS.mark}Saved</button></nav>
+      <div class="body">${this.shelf ? '<div class="shelf"></div>' : `
+        ${daily ? '' : `<form class="pick"><input name="seed" aria-label="Map number or any word" maxlength="40" autocomplete="off" spellcheck="false" value="${spec.seed}"><button type="button" data-a="new">${ICONS.dice}New map<kbd>N</kbd></button></form>`}
         <div class="picture${ready ? '' : ' busy'}">
-          <canvas class="pic" width="640" height="640" role="img" aria-label="The map from above"></canvas>
-          ${daily ? `<b class="badge">#${spec.day}</b><span class="pill">${old ? dateText(spec.day!) : '<span>New map in </span><b data-clock title="' + sameMoment() + '"></b>'}</span>` : ''}
-          <div class="plaque"><h2>${mapName(spec.seed)}</h2><button class="share" data-a="share" aria-label="Copy a link to this map" title="Copy a link to this map">${ICONS.link}<span></span></button></div>
+          <div class="frame"><canvas class="pic" width="640" height="640" role="img" aria-label="The map from above"></canvas><canvas class="pic trace" width="640" height="640" aria-hidden="true"></canvas>
+            ${daily ? `<span class="pill">${old ? dateText(spec.day!) : '<span>New map in </span><b data-clock title="' + sameMoment() + '"></b>'}</span>
+            <button class="step prev" data-a="prev" aria-label="The day before" title="The day before" ${spec.day! > 1 ? '' : 'disabled'}>${ICONS.back}</button><button class="step" data-a="next" aria-label="The day after" title="The day after" ${old ? '' : 'disabled'}>${ICONS.next}</button>` : ''}</div>
+          ${daily ? plate(spec.day!) : ''}
+          <div class="plaque"><div><h2>${mapName(spec.seed)}</h2><p>${best ? `Your best <b>${timeText(best.times[0])}</b>` : c ? `${wayName(spec)} <b>${timeText(c.roadTicks)}</b>` : 'A robot is testing it…'}</p></div><button class="share" data-a="keep" data-snd="none" aria-pressed="${isSaved(spec)}" aria-label="Save this map" title="Save this map">${ICONS.mark}</button><button class="share" data-a="share" aria-label="Copy a link to this map" title="Copy a link to this map">${ICONS.link}<span></span></button></div>
         </div>
         ${this.failed ? `<p class="note" role="alert">${this.failed}</p>` : ''}
-        <button class="strip" data-a="board">${ICONS.cup}<span>Leaderboard</span><em data-rank></em></button>
+        <button class="strip" data-a="board">${ICONS.cup}<span>Leaderboard</span><em data-rank></em></button>`}
       </div>
       <footer class="foot">
-        <button class="btn main" data-a="play" ${ready ? '' : 'disabled'}>${ready ? `${ICONS.play}Ride` : 'Building the map…'}</button>
-        ${old ? `<button class="btn wide" data-a="today">${ICONS.day}Today’s map</button>` : ''}
+        <button class="btn main go" data-a="play" ${ready ? '' : 'disabled'}>${ready ? `${ICONS.play}Ride` : `<span class="spin">${wheel}</span>Building the island…`}</button>
+        ${old && !this.shelf ? `<button class="btn wide" data-a="today">${ICONS.day}Today’s map</button>` : ''}
         <button class="btn" data-a="garage">${ICONS.brush}Garage${this.hooks.wallet.data.unseen.length ? '<b class="dot"></b>' : ''}</button>
         <button class="btn" data-a="boxes">${ICONS.box}Boxes${this.hooks.wallet.freeBox() ? '<b class="tag">Free</b>' : ''}</button>
       </footer>`);
+    this.tab = tab;
+    if (this.shelf) this.fillShelf();
     this.draw();
     this.clock();
     this.rank();
     this.on('play', () => this.hooks.play());
-    this.on('daily', () => !daily && this.hooks.choose(dailySpec(today())));
+    const turn = (to: boolean, spec: () => MapSpec): void => {
+      const was = this.shelf;
+      this.shelf = false;
+      if (to) this.hooks.choose(spec());
+      else if (was) this.show();
+    };
+    this.on('daily', () => turn(!daily, () => dailySpec(today())));
     this.on('today', () => this.hooks.choose(dailySpec(today())));
-    this.on('random', () => daily && this.hooks.choose({ seed: anySeed() }));
+    this.on('random', () => turn(daily, () => ({ seed: anySeed() })));
+    this.on('saved', () => {
+      if (this.shelf) return;
+      this.shelf = true;
+      this.show();
+      this.focus('[data-a=saved]');
+    });
+    this.on('prev', () => this.step(-1));
+    this.on('next', () => this.step(1));
+    this.on('keep', () => {
+      const now = toggleSaved(spec);
+      this.hooks.sound(now ? 'on' : 'off');
+      this.sheet.querySelector('[data-a=keep]')!.setAttribute('aria-pressed', String(now));
+    });
     this.on('new', () => this.hooks.choose({ seed: anySeed() }));
     this.on('board', () => this.showBoard(this.spec));
     this.on('garage', () => this.shop.showGarage());
@@ -197,6 +367,58 @@ export class Menu {
     // Enter fires both events; by the time this one runs the first has been dealt with.
     form?.querySelector('input')!.addEventListener('change', () => setTimeout(() => form.isConnected && pick()));
     this.focus('.main');
+  }
+
+  /** Another day's map. */
+  private step(by: number): void {
+    const { day } = this.spec;
+    if (day === undefined || day + by < 1 || day + by > today()) return;
+    this.hooks.choose(dailySpec(day + by));
+    this.focus(by < 0 ? '[data-a=prev]' : '[data-a=next]');
+  }
+
+  /** The maps you kept. */
+  private fillShelf(): void {
+    const el = this.sheet.querySelector<HTMLElement>('.shelf')!;
+    const list = savedMaps();
+    if (list.length === 0) {
+      el.innerHTML = `<p class="empty">${ICONS.mark}<b>Nothing saved yet</b>Press the bookmark on a map you like, and it will wait for you here.</p>`;
+      return;
+    }
+    el.innerHTML = list.map((s, i) => {
+      const r = resultOf(s);
+      return `<button data-m="${i}" aria-pressed="${mapKey(s) === mapKey(this.spec)}"><canvas width="256" height="256"></canvas><b>${mapName(s.seed)}</b><span>${s.day ? `#${s.day}` : s.seed}<em>${r ? timeText(r.times[0]) : 'Not ridden'}</em></span></button>`;
+    }).join('');
+    const all = [...el.querySelectorAll<HTMLElement>('[data-m]')];
+    this.pictures(all, list, el.parentElement!);
+    all.forEach((b, i) => b.addEventListener('click', () => {
+      this.shelf = false;
+      this.pick(list[i]);
+    }));
+  }
+
+  /** Pictures are painted when they scroll into view. */
+  private pictures(buttons: HTMLElement[], list: MapSpec[], root: HTMLElement): void {
+    const seen = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        seen.unobserve(e.target);
+        void this.hooks.picture(list[Number((e.target as HTMLElement).dataset.m)]).then((p) => paint(e.target.querySelector('canvas')!, p));
+      }
+    }, { root, rootMargin: '80px' });
+    for (const b of buttons) seen.observe(b);
+  }
+
+  /** Keys that work while a menu is open. True if it was one. */
+  key(code: string): boolean {
+    if (code === 'KeyN' && this.page === 'home' && !this.shelf && this.spec.day === undefined) {
+      this.hooks.sound('dice');
+      this.hooks.choose({ seed: anySeed() });
+    } else if (code === 'Escape' && this.page !== this.base && !this.shop.opening) {
+      this.hooks.sound('back');
+      this.show();
+    } else return false;
+    return true;
   }
 
   /** Your place, on the leaderboard button. */
@@ -233,6 +455,8 @@ export class Menu {
     paint(el, c.preview);
     // The sea runs on to the edges of the frame.
     el.parentElement!.style.background = `rgb(${c.preview.slice(0, 3).join()})`;
+    const over = this.sheet.querySelector<HTMLCanvasElement>('.trace');
+    if (over && c.line) trace(over, c.line);
     const k = el.width / (HALF * 2);
     const at = (p: Spot): [number, number] => [(HALF - p.x) * k, (HALF - p.z) * k];
     const pin = (p: Spot, colour: string, label: string): void => {
@@ -280,11 +504,11 @@ export class Menu {
   /** Countdown to the next map, and the switch when it arrives. */
   private clock(): void {
     if (!this.open || this.page !== 'home') return;
+    this.pit.tick();
     const el = this.sheet.querySelector('[data-clock]');
     if (!el) return;
     if (this.spec.day !== today()) return this.hooks.choose(dailySpec(today()));
-    const s = Math.floor(nextMapIn() / 1000);
-    el.textContent = [s / 3600, (s / 60) % 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':');
+    el.textContent = countdown();
   }
 
   private share(): void {
@@ -303,7 +527,7 @@ export class Menu {
   private showPause(): void {
     const { spec } = this;
     this.render('pause', `<header class="bar"><h2>Paused</h2></header><div class="body">
-        <div class="picture"><canvas class="pic" width="640" height="640" role="img" aria-label="Where you are on the map"></canvas>${spec.day ? `<b class="badge">#${spec.day}</b>` : ''}<div class="plaque"><h2>${mapName(spec.seed)}</h2></div></div>
+        <div class="picture"><div class="frame"><canvas class="pic" width="640" height="640" role="img" aria-label="Where you are on the map"></canvas></div>${spec.day ? plate(spec.day) : ''}<div class="plaque"><h2>${mapName(spec.seed)}</h2></div></div>
         ${this.times()}
         <label class="opt">Ride against ${this.hooks.rival() ? esc(this.hooks.rival()) : 'your best run'}<input type="checkbox" data-a="ghost" ${this.settings.ghost ? 'checked' : ''}></label>
       </div><footer class="foot">
@@ -337,16 +561,8 @@ export class Menu {
     this.on('back', () => this.show());
     this.on('more', () => this.showBoard(this.shown, count + 40));
     const buttons = [...this.sheet.querySelectorAll<HTMLElement>('[data-m]')];
-    // Pictures are painted when they scroll into view.
-    const seen = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        seen.unobserve(e.target);
-        void this.hooks.picture(list[Number((e.target as HTMLElement).dataset.m)]).then((p) => paint(e.target.querySelector('canvas')!, p));
-      }
-    }, { root: this.sheet.querySelector('.maps'), rootMargin: '80px' });
+    this.pictures(buttons, list, this.sheet.querySelector('.maps')!);
     buttons.forEach((b, i) => {
-      seen.observe(b);
       b.addEventListener('click', () => {
         buttons.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
         this.shown = list[i];
@@ -405,19 +621,20 @@ export class Menu {
     if (!this.open) return;
     const now = document.activeElement as HTMLElement | null;
     if (m === 'back') {
+      if (this.page !== 'home' && this.page !== 'pause') this.hooks.sound('back');
       if (this.page === 'garage' || this.page === 'boxes') this.shop.close();
       else if (this.page !== this.base) this.show();
       else if (this.page === 'pause') this.hooks.play();
       return;
     }
-    const all = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]), input, select')].filter((e) => e.offsetParent !== null);
-    if (!now || !all.includes(now)) return all[0]?.focus({ focusVisible: true } as FocusOptions);
+    const all = [this.root, this.corner].flatMap((r) => [...r.querySelectorAll<HTMLElement>('button:not([disabled]), input, select')]).filter((e) => e.getClientRects().length > 0);
+    if (!now || !all.includes(now)) return (this.sheet.querySelector<HTMLElement>('.main:not([disabled])') ?? all[0])?.focus({ focusVisible: true } as FocusOptions);
     if (m === 'ok') return now.click();
     if (m === 'left' || m === 'right') {
       const d = m === 'left' ? -1 : 1;
       if (now instanceof HTMLInputElement && now.type === 'range') now.value = String(Number(now.value) + d * Number(now.step));
       else if (now instanceof HTMLSelectElement) now.selectedIndex = Math.max(0, Math.min(now.length - 1, now.selectedIndex + d));
-      if (now instanceof HTMLSelectElement || (now instanceof HTMLInputElement && now.type === 'range')) return void now.dispatchEvent(new Event('input'));
+      if (now instanceof HTMLSelectElement || (now instanceof HTMLInputElement && now.type === 'range')) return void now.dispatchEvent(new Event('input', { bubbles: true }));
     }
     const a = now.getBoundingClientRect();
     const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[m];
@@ -432,6 +649,7 @@ export class Menu {
       const s = along + Math.abs(x * dy + y * dx) * 2.5;
       if (s < score) (score = s), (best = el);
     }
+    if (best) this.hooks.sound('hover');
     best?.focus({ focusVisible: true } as FocusOptions);
     best?.scrollIntoView({ block: 'nearest' });
   }
@@ -463,7 +681,9 @@ export class Menu {
       <label class="opt">Minimap<input type="checkbox" data-s="minimap" ${s.minimap ? 'checked' : ''}></label>
       <label class="opt">Motion blur<input type="checkbox" data-s="motionBlur" ${s.motionBlur ? 'checked' : ''}></label>
       <label class="opt">Volume<input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-s="volume"></label>
-      <label class="opt">Menu music<input type="range" min="0" max="1" step="0.05" value="${s.music}" data-s="music"></label>
+      <label class="opt">Music<input type="checkbox" data-s="musicOn" ${s.musicOn ? 'checked' : ''}></label>
+      <label class="opt">Music volume<input type="range" min="0" max="1" step="0.05" value="${s.music}" data-s="music"></label>
+      <label class="opt">Effects and buttons<input type="range" min="0" max="1" step="0.05" value="${s.effects}" data-s="effects"></label>
       <label class="opt">Engine<input type="range" min="0" max="1" step="0.05" value="${s.engine}" data-s="engine"></label>
       <h3>Riding</h3>
       <label class="opt">Ride against your best run<input type="checkbox" data-s="ghost" ${s.ghost ? 'checked' : ''}></label></div>`);
@@ -488,6 +708,7 @@ export class Menu {
 
   private save(): void {
     saveSettings(this.settings);
+    this.numbers();
     this.hooks.changed();
   }
 

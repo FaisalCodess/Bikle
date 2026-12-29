@@ -1,4 +1,4 @@
-import { mapKey, type MapSpec } from './gen/spec';
+import { mapHash, mapKey, parseHash, type MapSpec } from './gen/spec';
 
 /** Your results on one map. */
 export interface Result {
@@ -32,6 +32,34 @@ export function addRun(spec: MapSpec, ticks: number, ghost: () => string): numbe
   if (!before || ticks < before) r.ghost = ghost();
   write(PREFIX + mapKey(spec), r);
   return before;
+}
+
+// --- Maps you kept, newest first, stored as the end of their links ---
+const SAVED = 'bikle.saved';
+let saved: string[] | null = null;
+function kept(): string[] {
+  if (saved) return saved;
+  try {
+    const l = JSON.parse(localStorage.getItem(SAVED) ?? '[]') as unknown;
+    saved = Array.isArray(l) ? l.filter((h): h is string => typeof h === 'string' && parseHash(h) !== null) : [];
+  } catch {
+    saved = [];
+  }
+  return saved;
+}
+export const savedMaps = (): MapSpec[] => kept().map((h) => parseHash(h)!);
+export const isSaved = (spec: MapSpec): boolean => kept().includes(mapHash(spec));
+/** Keeps a map, or lets it go. Returns whether it is kept now. */
+export function toggleSaved(spec: MapSpec): boolean {
+  const h = mapHash(spec);
+  const had = isSaved(spec);
+  saved = had ? kept().filter((x) => x !== h) : [h, ...kept()];
+  try {
+    localStorage.setItem(SAVED, JSON.stringify(saved));
+  } catch {
+    // Kept until the page closes.
+  }
+  return !had;
 }
 
 /** Remember what the leaderboard has, so slower runs aren't sent. */

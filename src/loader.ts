@@ -18,6 +18,10 @@ const start = (): Worker => new Worker(new URL('./gen/worker.ts', import.meta.ur
 export class Loader {
   private readonly main = start();
   private id = 0;
+  private busy = false;
+  private wish: { id: number; spec: MapSpec; done(l: Loaded | null): void; fail(e: Error): void } | null = null;
+  /** Lets go of whoever is waiting for an older map. */
+  private drop: () => void = () => {};
   private painter: Worker | null = null;
   private readonly pictures = new Map<string, Promise<Uint8ClampedArray>>();
   private readonly waiting = new Map<number, (p: Uint8ClampedArray) => void>();
@@ -25,30 +29,41 @@ export class Loader {
   /** Resolves to null if another map was asked for in the meantime. */
   load(spec: MapSpec): Promise<Loaded | null> {
     const id = ++this.id;
+    this.drop();
     return new Promise((done, fail) => {
-      const stop = (): void => {
-        this.main.removeEventListener('message', heard);
-        this.main.removeEventListener('error', broke);
-      };
-      const broke = (e: ErrorEvent): void => {
-        stop();
-        fail(new Error(e.message || 'The map builder stopped working'));
-      };
-      const heard = ({ data }: MessageEvent<Answer>): void => {
-        if (id !== this.id) {
-          stop();
-          return done(null);
-        }
-        if (data.id !== id || 'picture' in data) return;
-        stop();
-        if ('failed' in data) return fail(new Error(data.failed));
-        const { map, built, roadTicks } = data;
-        done({ spec, map, built, world: new World(map), roadTicks });
-      };
-      this.main.addEventListener('message', heard);
-      this.main.addEventListener('error', broke);
-      this.main.postMessage({ id, spec } satisfies Ask);
+      this.drop = () => done(null);
+      this.wish = { id, spec, done, fail };
+      this.next();
     });
+  }
+
+  /** One at a time, and only the newest: skipping through ten maps doesn't build the nine you passed. */
+  private next(): void {
+    const { wish } = this;
+    if (this.busy || !wish) return;
+    this.wish = null;
+    this.busy = true;
+    const over = (): void => {
+      this.main.removeEventListener('message', heard);
+      this.main.removeEventListener('error', broke);
+      this.busy = false;
+      this.next();
+    };
+    const broke = (e: ErrorEvent): void => {
+      wish.fail(new Error(e.message || 'The map builder stopped working'));
+      over();
+    };
+    const heard = ({ data }: MessageEvent<Answer>): void => {
+      if (data.id !== wish.id || 'picture' in data) return;
+      if (wish.id === this.id) {
+        if ('failed' in data) wish.fail(new Error(data.failed));
+        else wish.done({ spec: wish.spec, map: data.map, built: data.built, world: new World(data.map), roadTicks: data.roadTicks });
+      }
+      over();
+    };
+    this.main.addEventListener('message', heard);
+    this.main.addEventListener('error', broke);
+    this.main.postMessage({ id: wish.id, spec: wish.spec } satisfies Ask);
   }
 
   /** Just the picture from above, for lists. */

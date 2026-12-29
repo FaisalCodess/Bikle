@@ -19,7 +19,9 @@ npm start          # the finished game and its leaderboard on http://localhost:8
 - `src/render/backdrop.ts` – the islands and mountains on the horizon. Only drawn, never ridden on. `setMesh.ts` draws what `sets.ts` places. `afloat.ts` has the ships, and the plants and animals in the lakes and shallows; none of it can be bumped into, so it is free to change.
 - `src/render/`, `src/audio/`, `src/input/`, `src/ui/` – what you see, hear, press and click.
 - `src/store.ts`, `src/ghost.ts` – your best times and ghosts, kept in this browser.
-- `src/items.ts` – every item, its rarity, the boxes and their odds. Add an item here and it appears in the garage and the boxes. `src/wallet.ts` – bolts and what you own, kept in this browser.
+- `src/items.ts` – every item, its rarity, the boxes and their odds. Add an item here and it appears in the garage and the boxes. `src/wallet.ts` – Bikles and what you own, kept in this browser.
+- `src/quests.ts` – three quests a day, one from each list. Add one to a list and it takes its turn; `did()` in `main.ts` reports what happens on a ride. `src/ui/pit.ts` draws the pit board they hang on.
+- `src/audio/ui.ts` – the sounds of the menu. Every button makes one: `listen()` in `src/ui/menu.ts` picks it from what the button does, and `data-snd` on a button overrides that. `src/audio/music.ts` is one song for the whole game: riding turns up a band that is always playing along, so it never starts over.
 - `src/replay.ts`, `src/online.ts`, `server/` – the leaderboard.
 
 ## Shortcuts
@@ -50,7 +52,11 @@ One small Node 24 server and a SQLite file (`data/bikle.db`) are all it needs. S
 
 ## Items and boxes
 
-Items only change how things look. Bolts are earned by riding and can't be bought, and the game shows the exact odds from `src/items.ts`. Patterns are drawn by the shader in `src/render/skins.ts`, hats are built in `src/render/hats.ts`. The wallet lives in the browser, so somebody determined can edit their own; it gives no advantage on the leaderboard.
+Items only change how things look. Bikles (`bolts` in the code) are earned by riding and quests and can't be bought, and the game shows the exact odds from `src/items.ts`. Patterns are drawn by the shader in `src/render/skins.ts`, hats are built in `src/render/hats.ts`. The wallet lives in the browser, so somebody determined can edit their own; it gives no advantage on the leaderboard.
+
+## Keys in the menu
+
+`N` new random map, `M` music on or off, `F` full screen, `Esc` back. The logo goes to the main menu from anywhere.
 
 ## Debug overlay
 

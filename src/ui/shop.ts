@@ -53,7 +53,7 @@ export class Shop {
       <div class="body"><p class="tally">${have} of ${all} collected</p>
         <div class="grid">${items.map((i) => {
           const own = wallet.owned.has(i.id);
-          return `<button class="card${own ? '' : ' locked'}" style="--r:${RARITY_COLOUR[i.rarity]}" data-id="${i.id}" aria-label="${i.name}, ${i.rarity}${own ? '' : ', not found yet'}"><canvas></canvas><span>${i.name}</span>${own ? (fresh.has(i.id) ? '<b class="new">New</b>' : '') : LOCK}</button>`;
+          return `<button class="card${own ? '' : ' locked'}" data-snd="${own ? 'on' : 'lock'}" style="--r:${RARITY_COLOUR[i.rarity]}" data-id="${i.id}" aria-label="${i.name}, ${i.rarity}${own ? '' : ', not found yet'}"><canvas></canvas><span>${i.name}</span>${own ? (fresh.has(i.id) ? '<b class="new">New</b>' : '') : LOCK}</button>`;
         }).join('')}</div></div>
       <div class="now" role="status"></div>
       <footer class="foot"><button class="btn main" data-a="back">Done</button><button class="btn" data-a="boxes">${icons.box}Boxes</button></footer>`);
@@ -80,6 +80,11 @@ export class Shop {
     menu.focus('.main');
   }
 
+  /** A box is being opened: nobody leaves now. */
+  get opening(): boolean {
+    return this.busy;
+  }
+
   /** Leave, unless a box is opening. */
   close(): void {
     if (this.busy) return;
@@ -96,15 +101,13 @@ export class Shop {
     const price = wallet.price(kind);
     const short = price - wallet.data.bolts;
     const cost = (k: BoxKind): string => (wallet.price(k) ? `${BOLT}${wallet.price(k)}` : 'Free');
-    menu.render('boxes', `<div class="top"><button class="btn" data-a="back">${icons.back}Back</button></div>
-      <aside class="odds"><h3>${BOX[kind].name}: your chances</h3><ul>${RARITIES.filter((r) => BOX[kind].odds[r]).map((r) => `<li style="--r:${RARITY_COLOUR[r]}"><i></i>${title(r)}<b>${BOX[kind].odds[r]}%</b></li>`).join('')}</ul>
-        <p>You always get something new until you own everything of that rarity. Bolts only come from riding.</p></aside>
+    menu.render('boxes', `<aside class="odds"><h3>${BOX[kind].name}: your chances</h3><ul>${RARITIES.filter((r) => BOX[kind].odds[r]).map((r) => `<li style="--r:${RARITY_COLOUR[r]}"><i></i>${title(r)}<b>${BOX[kind].odds[r]}%</b></li>`).join('')}</ul>
+        <p>You always get something new until you own everything of that rarity. Bikles only come from riding and quests.</p></aside>
       <div class="till">
-        <button class="btn main" data-a="open" ${short > 0 ? 'disabled' : ''}>${short > 0 ? `${BOLT}${short} more to open this` : price ? `Open for ${BOLT}${price}` : 'Open for free'}</button>
+        <button class="btn main" data-a="open" data-snd="lock" ${short > 0 ? 'disabled' : ''}>${short > 0 ? `${BOLT}${short} more to open this` : price ? `Open for ${BOLT}${price}` : 'Open for free'}</button>
         <div class="kinds">${BOXES.map((k) => `<button data-kind="${k}" aria-pressed="${k === kind}">${CRATES[k]}<span><b>${BOX[k].name}</b><em class="${wallet.price(k) ? '' : 'free'}">${cost(k)}</em></span></button>`).join('')}</div>
       </div>
       <div class="side"><button class="btn" data-a="garage">${icons.brush}Garage</button></div>`);
-    menu.on('back', () => this.close());
     menu.on('garage', () => this.showGarage());
     menu.on('open', () => void this.open(kind));
     menu.sheet.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => {

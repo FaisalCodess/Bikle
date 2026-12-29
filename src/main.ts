@@ -3,7 +3,7 @@ import './ui/style.css';
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
 import * as THREE from 'three';
 import { Sound } from './audio/sound';
-import type { Action } from './input/bindings';
+import { ACTIONS, type Action } from './input/bindings';
 import { Input } from './input/input';
 import { mountTouch } from './input/touch';
 import { CAMERA, ChaseCamera } from './render/camera';
@@ -22,6 +22,7 @@ import { dailySpec, layoutOf, mapHash, mapKey, parseHash, roadless, today, wayNa
 import { Ghost, Recorder } from './ghost';
 import { Loader, type Loaded } from './loader';
 import { ghostOf, submit } from './online';
+import { loadQuests, type Deed } from './quests';
 import { InputLog } from './replay';
 import { loadSettings, saveSettings } from './settings';
 import { addRun, markPosted, resultOf } from './store';
@@ -32,6 +33,7 @@ import { DT } from './sim/tuning';
 import { RARITIES, RARITY_COLOUR, type Slot } from './items';
 import { Menu, timeText } from './ui/menu';
 import { BOLT } from './ui/shop';
+import type { Line } from './ui/trace';
 import { loadWallet } from './wallet';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -104,7 +106,8 @@ async function boot(): Promise<void> {
   const anim = new BikeAnimator(terrainAt);
   const ghostAnim = new BikeAnimator(terrainAt);
   const sound = new Sound();
-  sound.setVolume(settings.volume, settings.engine, settings.music);
+  sound.setVolume(settings.volume, settings.engine, settings.musicOn ? settings.music : 0, settings.effects);
+  const quests = loadQuests((n) => wallet.gain(n));
   const input = new Input(settings, canvas);
   mountTouch($('touch'), input);
 
@@ -118,6 +121,7 @@ async function boot(): Promise<void> {
   let density = 1;
   let reach = 1;
   let turned = 0; // how far the bike was dragged round in the menu
+  let revving = 0; // seconds left of a blip on the throttle in the menu
   let shift = 0; // how far the view is moved aside, and up, to make room for the menu
   let raise = 0;
   let usePost = true;
@@ -157,7 +161,7 @@ async function boot(): Promise<void> {
     if (cur) cur.view.shadows(l.shadow > 512);
     loadGhost();
     CAMERA.shake = settings.shake ? 1 : 0;
-    sound.setVolume(settings.volume, settings.engine, settings.music);
+    sound.setVolume(settings.volume, settings.engine, settings.musicOn ? settings.music : 0, settings.effects);
     resize();
     showHints();
   };
@@ -205,7 +209,8 @@ async function boot(): Promise<void> {
   const play = (): void => {
     if (!ready) return;
     sound.start();
-    sound.soothe(false);
+    if (menu.open) sound.ui('start');
+    sound.feel('ride');
     dress();
     riding = true;
     input.enabled = true;
@@ -224,10 +229,15 @@ async function boot(): Promise<void> {
     hud.classList.remove('on');
     $('touch').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
+    quests.flush();
+    sound.lift(false);
+    sound.feel('pause');
     menu.show('pause');
   };
   const resetRun = (): void => {
     const { sim, view, debris } = cur;
+    sound.stun(false);
+    quests.flush();
     sim.reset();
     prev.copy(sim.s);
     recorder.reset();
@@ -254,6 +264,32 @@ async function boot(): Promise<void> {
     if (!cur) return;
     const mine = rivalRun && mapKey(rivalRun.spec) === mapKey(cur.spec) ? rivalRun.ghost : resultOf(cur.spec)?.ghost;
     ghost = settings.ghost && mine ? new Ghost(mine) : null;
+  };
+  /** What the little bike on the map picture rides: your best run, or else the road. Where there is no road, that's yours to find. */
+  const lineOf = (): Line | null => {
+    const mine = resultOf(cur.spec);
+    if (mine?.ghost) {
+      const g = new Ghost(mine.ghost);
+      const at = new Float32Array(g.length * 2);
+      const s = new BikeState();
+      for (let i = 0; i < g.length; i++) {
+        g.sample(i * 6, s);
+        at[i * 2] = s.x;
+        at[i * 2 + 1] = s.z;
+      }
+      return { at, secs: g.length / 20 };
+    }
+    if (roadless(layoutOf(cur.spec.seed))) return null;
+    const { road, spawn, goal } = cur.map;
+    const near = (p: { x: number; z: number }): number => {
+      let [best, far] = [0, Infinity];
+      for (let i = 0; i < road.length / 2; i++) {
+        const d = (road[i * 2] - p.x) ** 2 + (road[i * 2 + 1] - p.z) ** 2;
+        if (d < far) (far = d), (best = i);
+      }
+      return best;
+    };
+    return { at: road.slice(near(spawn) * 2, near(goal) * 2 + 2), secs: cur.roadTicks * DT };
   };
   /** Build a map in the background, then swap it in. */
   const choose = async (spec: MapSpec): Promise<void> => {
@@ -308,7 +344,7 @@ async function boot(): Promise<void> {
   const leave = (): void => {
     resetRun();
     menu.show('home');
-    sound.soothe(true);
+    sound.feel('menu');
   };
   const lock = (): void => {
     // Raw mouse input where the browser offers it; either way the game works without a lock.
@@ -324,6 +360,14 @@ async function boot(): Promise<void> {
     input,
     {
       wallet,
+      quests,
+      sound: (name, rate) => sound.ui(name, rate),
+      rev: () => {
+        if (!ready) return;
+        revving = 0.75;
+        sound.ui('rev');
+        input.vibrate(0.3, 0.6, 300);
+      },
       dress,
       stage: (kind) => crate.show(kind),
       burst: async (item) => {
@@ -355,7 +399,7 @@ async function boot(): Promise<void> {
         showBest();
       },
       rival: () => (rivalRun && cur && mapKey(rivalRun.spec) === mapKey(cur.spec) ? rivalRun.name : ''),
-      current: () => (ready ? { spec: cur.spec, preview: cur.built.preview, start: cur.map.spawn, goal: cur.map.goal, bike: cur.sim.s, roadTicks: cur.roadTicks } : null),
+      current: () => (ready ? { spec: cur.spec, preview: cur.built.preview, start: cur.map.spawn, goal: cur.map.goal, bike: cur.sim.s, roadTicks: cur.roadTicks, line: lineOf() } : null),
     },
     parseHash(location.hash) ?? dailySpec(today()),
   );
@@ -371,6 +415,7 @@ async function boot(): Promise<void> {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
+    quests.flush();
     sound.sleep(document.hidden);
   });
   input.onAction = (a: Action): void => {
@@ -386,7 +431,7 @@ async function boot(): Promise<void> {
     if (!spec) return;
     if (riding) pause();
     menu.show('home');
-    sound.soothe(true);
+    sound.feel('menu');
     void choose(spec);
   });
   // Drag beside the menu to look round the bike.
@@ -399,10 +444,37 @@ async function boot(): Promise<void> {
 
   const debug = $('debug');
   addEventListener('keydown', (e) => {
-    if (input.capture || e.repeat || e.ctrlKey || e.metaKey) return;
+    if (input.capture || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
+    const bound = ACTIONS.some((a) => settings.bindings.keys[a].includes(e.code));
     if (e.code === 'Escape' && riding) pause();
+    else if (menu.open && !(typing && e.code !== 'Escape') && !bound && menu.key(e.code)) e.preventDefault();
+    else if (e.code === 'KeyM' && !typing && !bound) menu.toggleMusic();
+    else if (e.code === 'KeyF' && !typing && !bound) menu.toggleFull();
     else if (e.code === 'Backquote' || e.code === 'F8') debug.hidden = !debug.hidden;
   });
+
+  // --- Quests ---
+  const toast = $('toast');
+  const did = (deed: Deed, n = 1): void => {
+    for (const q of quests.add(deed, n)) {
+      toast.innerHTML = `<b>${q.text}</b><span>${BOLT}${q.pay} on the pit board</span>`;
+      toast.classList.remove('pop');
+      void toast.offsetWidth;
+      toast.classList.add('pop');
+      sound.ui('done');
+    }
+  };
+  /** Things that add up while you ride. */
+  const count = (dt: number): void => {
+    const { sim } = cur;
+    if (!sim.running || sim.finished || shown.crash > 0) return;
+    const v = Math.hypot(shown.vx, shown.vz);
+    did('metres', v * dt);
+    did('speed', Math.round(v * 3.6));
+    if (!shown.grounded) did('air', dt);
+    else if (shown.drift > 0.3) did('drift', dt);
+  };
 
   // --- Feedback for things that happen in the simulation ---
   const call = $('call');
@@ -479,6 +551,9 @@ async function boot(): Promise<void> {
           gauges.pulse('#ffd257');
           sound.play('flip', 0.6, 0.9 + n * 0.12);
           chase.kick(0.3);
+          did('flip', n);
+          if (v < 0) did('front', n);
+          if (n > 1) did('double');
           break;
         }
         case Ev.Sloppy:
@@ -489,6 +564,7 @@ async function boot(): Promise<void> {
           chase.kick(1);
           burst(s.x, s.y, s.z, 26, 0.12, 3.5, 6, surfaceColour(s.x, s.z), 5, 0.8);
           sound.play('crash', 0.9);
+          sound.stun(true);
           shout('Crash', '#ff6a55');
           input.vibrate(1, 0.8, 350);
           break;
@@ -496,6 +572,7 @@ async function boot(): Promise<void> {
           view.hideLoose(sim.evIndex[e]);
           debris.shatter(field.obstacles[sim.evIndex[e]], prev.vx, prev.vz);
           sound.play('wood', 0.9);
+          did('smash');
           chase.kick(0.3);
           input.vibrate(0.6, 0.4, 100);
           break;
@@ -509,6 +586,7 @@ async function boot(): Promise<void> {
         case Ev.Drown:
           burst(s.x, 0.2, s.z, 34, 0.2, 8, 7, colours.water, 14, 0.4);
           sound.play('splash', 1);
+          sound.stun(true);
           shout(cur.view.look.lava ? 'Into the lava' : 'Into the water', cur.view.look.lava ? '#ffb23a' : '#bff0ee');
           chase.kick(0.7);
           input.vibrate(0.8, 0.5, 220);
@@ -527,6 +605,11 @@ async function boot(): Promise<void> {
           $('result-pay').innerHTML = `${BOLT}<b>+${pay.total}</b> ${pay.why}`;
           $('result-again').innerHTML = menu.again();
           sendTime(v);
+          did('finish');
+          if (cur.spec.day === undefined) did('random');
+          if (cur.spec.day === today()) did('today');
+          if (v < cur.roadTicks) did('road');
+          if (before && v < before) did('best');
           $('result').hidden = false;
           showBest();
           sound.play('finish', 0.7);
@@ -580,6 +663,18 @@ async function boot(): Promise<void> {
         roost--;
         boostPuff(x, anim.rootY + r.y + 0.45, z, -fx * 16, 0, -fz * 16);
       }
+    }
+  };
+
+  /** Out of the exhaust of the parked bike. */
+  const smoke = (dt: number): void => {
+    const yaw = bike.mesh.rotation.y;
+    const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+    const [at, r] = [bike.mesh.position, anim.rear];
+    roost += dt * 46;
+    while (roost >= 1) {
+      roost--;
+      dust.emit(at.x + r.x * fz + r.z * fx, anim.rootY + r.y + 0.5, at.z - r.x * fx + r.z * fz, -fx * 2.6 + Math.random() - 0.5, 0.7 + Math.random() * 0.8, -fz * 2.6 + Math.random() - 0.5, 0.07 + Math.random() * 0.06, 0.5 + Math.random() * 0.5, -0.6, 1.1, SMOKE);
     }
   };
 
@@ -668,6 +763,13 @@ async function boot(): Promise<void> {
       crate.update(dt);
     }
     bike.mesh.position.set(shown.x, anim.rootY - (sim.drowned ? over * 4 : 0), shown.z);
+    if (revving > 0) {
+      revving -= dt;
+      if (home) {
+        bike.mesh.position.y += Math.sin(wind.value * 74) * 0.012 * Math.min(1, revving * 3);
+        smoke(dt);
+      }
+    }
     // The ghost runs on the same clock as you, and fades out when you share the same spot.
     const chasing = ghost !== null && riding && sim.running;
     if (chasing) {
@@ -705,7 +807,11 @@ async function boot(): Promise<void> {
 
     sun.target.position.set(shown.x + Math.sin(shown.heading) * 22, shown.y, shown.z + Math.cos(shown.heading) * 22);
     sun.position.copy(sun.target.position).addScaledVector(LIGHT, 130);
-    if (riding) trail(dt);
+    if (riding) {
+      trail(dt);
+      count(dt);
+      sound.lift(shown.boosting === 1);
+    }
     if ((sample.mesh.visible = garage)) showOff(dt);
     dust.update(riding || boxes || home ? dt : 0);
     debris.update(riding ? dt : 0);
@@ -781,10 +887,11 @@ async function boot(): Promise<void> {
   dress();
   applySettings();
   menu.show('home');
-  sound.soothe(true);
+  sound.feel('menu');
   requestAnimationFrame(frame);
   await choose(parseHash(location.hash) ?? dailySpec(today()));
 }
+const SMOKE = new THREE.Color('#d9d0cc');
 const WHITE = new THREE.Color('#fff8ea');
 const PARTY = ['#ffb534', '#ff6a2b', '#1d9a93', '#fff3dc'].map((c) => new THREE.Color(c));
 

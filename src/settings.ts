@@ -23,14 +23,17 @@ export interface Settings {
   minimap: boolean;
   /** How loud the engine is next to everything else. */
   engine: number;
-  /** How loud the menu music is. */
+  /** How loud the music is, and whether it plays at all. */
   music: number;
+  musicOn: boolean;
+  /** Everything that isn't the engine or the music: landings, crashes, buttons. */
+  effects: number;
 }
 
 const KEY = 'bikle.settings.v1';
 
 export function defaults(): Settings {
-  return { bindings: defaultBindings(), lookSpeed: 1, invertY: false, swapSticks: false, vibration: true, volume: 0.7, quality: 'auto', shake: true, ghost: true, paint: { ...PAINT }, name: '', motionBlur: true, minimap: true, engine: 0.7, music: 0.7 };
+  return { bindings: defaultBindings(), lookSpeed: 1, invertY: false, swapSticks: false, vibration: true, volume: 0.7, quality: 'auto', shake: true, ghost: true, paint: { ...PAINT }, name: '', motionBlur: true, minimap: true, engine: 0.7, music: 0.7, musicOn: true, effects: 1 };
 }
 
 export function loadSettings(): Settings {

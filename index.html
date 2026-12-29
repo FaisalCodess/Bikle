@@ -16,13 +16,14 @@
       <div class="pace"><b><i id="kmh" style="font-style:normal">0</i><small>km/h</small></b></div>
       <div class="result" id="result" hidden><b id="result-time"></b><span id="result-note"></span><p class="place" id="result-place" style="margin:0"></p><p class="pay" id="result-pay"></p><em id="result-again"></em></div>
       <div class="call" id="call" role="status"></div>
+      <div class="toast" id="toast" role="status"></div>
       <div class="keys" id="keys"></div>
     </div>
     <div id="touch" hidden></div>
     <div class="corner"><button id="t-restart">Restart</button><button id="t-pause">Pause</button></div>
     <pre id="debug" hidden></pre>
     <div id="tools"></div>
-    <main id="menu" data-page="home"><div class="sheet" id="sheet"><p class="lede">Starting Bikle…</p></div></main>
+    <main id="menu" data-page="home"><div id="brand"></div><div class="sheet" id="sheet"><p class="lede">Starting Bikle…</p></div><aside id="pit" aria-label="Today’s quests"></aside></main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

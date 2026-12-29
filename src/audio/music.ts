@@ -1,4 +1,8 @@
-/** Calm music for the menu, written as notes and played by a few soft synthesised instruments. Nothing is downloaded. */
+/**
+ * One song for the whole game, written as notes and played by a few synthesised instruments. Nothing is downloaded.
+ * It is calm in the menu. On the bike, drums, a running bass and a bright lead join in at twice the speed, on the same
+ * bars: they are always being played, and riding only turns them up. So the music never stops or starts over.
+ */
 
 const BEAT = 60 / 72;
 const BAR = BEAT * 4;
@@ -30,23 +34,56 @@ const SONG: Part[] = [
   { chords: A, tune: TUNE_A, ripple: 0.8, beat: true, bass: true },
 ];
 const RIPPLE = [0, 2, 1, 3, 2, 4, 3, 1]; // which chord note on each half beat
+/** The riding band, in sixteenths of a bar. */
+const KICK = [0, 4, 7, 8, 12];
+const SNARE = [2, 6, 10, 14];
+const RUN = [0, 0, 12, 0, 7, 0, 12, 7, 0, 0, 12, 0, 7, 12, 10, 7];
+const LEAD = [0, 2, 3, 2, 1, 3, 2, 4, 0, 2, 4, 3, 1, 2, 3, 1];
+/** Where you are: it sets how much of the band plays, how loud, and how open it sounds. */
+export type Mood = 'menu' | 'ride' | 'pause';
+const MOODS: Record<Mood, { band: number; loud: number; lid: number }> = {
+  menu: { band: 0, loud: 1.7, lid: 19000 },
+  ride: { band: 1, loud: 1.25, lid: 19000 },
+  // As if from behind a door
+  pause: { band: 0.55, loud: 1.2, lid: 520 },
+};
 const hz = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
 
 export class Music {
   private readonly out: GainNode;
   private readonly dry: GainNode;
   private readonly wet: GainNode;
+  /** The riding band has its own volume and its own brightness. */
+  private readonly band: GainNode;
+  private readonly shine: BiquadFilterNode;
+  /** Over everything: shut when paused or crashed. */
+  private readonly lid: BiquadFilterNode;
   private readonly hiss: AudioBuffer;
   private bar = 0;
   private next = 0;
   private timer = 0;
-  private playing = false;
+  /** Notes still to be put on the timeline, in order. A few at a time, so a bar never costs a frame. */
+  private sheet: [t: number, play: () => void][] = [];
+  private mood: Mood | null = null;
+  private stunned = false;
+  private lifted = false;
   private volume = 0.6;
 
   constructor(private readonly ctx: BaseAudioContext, to: AudioNode) {
     this.out = ctx.createGain();
     this.out.gain.value = 0;
-    this.out.connect(to);
+    this.lid = ctx.createBiquadFilter();
+    this.lid.type = 'lowpass';
+    this.lid.Q.value = 0.5;
+    this.lid.frequency.value = 19000;
+    this.out.connect(this.lid).connect(to);
+    this.band = ctx.createGain();
+    this.band.gain.value = 0;
+    this.shine = ctx.createBiquadFilter();
+    this.shine.type = 'lowpass';
+    this.shine.Q.value = 0.6;
+    this.shine.frequency.value = 3400;
+    this.band.connect(this.shine).connect(this.out);
     this.dry = ctx.createGain();
     this.dry.connect(this.out);
     this.wet = ctx.createGain();
@@ -61,56 +98,132 @@ export class Music {
 
   setVolume(v: number): void {
     this.volume = v;
-    if (this.playing) this.fade(v, 0.1);
+    if (this.mood) this.fade(0.1);
   }
 
-  /** Fades in, or fades out and stops. It carries on from the same place next time. */
-  play(on: boolean): void {
-    if (on === this.playing) return;
-    this.playing = on;
-    clearInterval(this.timer);
-    this.fade(on ? this.volume : 0, on ? 1.2 : 0.35);
-    if (!on) return;
-    this.next = Math.max(this.next, this.ctx.currentTime + 0.1);
+  /** Starts the song, or carries on with it in another mood. */
+  play(mood: Mood): void {
+    if (mood === this.mood) return;
+    const first = this.mood === null;
+    this.mood = mood;
+    this.stunned = false;
+    this.fade(first ? 1.2 : 0.25);
+    this.band.gain.setTargetAtTime(MOODS[mood].band, this.ctx.currentTime, mood === 'menu' ? 0.5 : 0.12);
+    this.shut(0.12);
+    if (!first) return;
+    this.next = this.ctx.currentTime + 0.1;
     this.write(this.ctx.currentTime + 1);
-    this.timer = setInterval(() => this.write(this.ctx.currentTime + 1), 250) as unknown as number;
+    this.timer = setInterval(() => this.write(this.ctx.currentTime + 1), 40) as unknown as number;
+  }
+  stop(): void {
+    clearInterval(this.timer);
   }
 
-  private fade(to: number, slow: number): void {
-    this.out.gain.setTargetAtTime(to * 1.7, this.ctx.currentTime, slow);
+  stun(on: boolean): void {
+    if (on === this.stunned) return;
+    this.stunned = on;
+    this.shut(on ? 0.03 : 0.2);
+  }
+  lift(on: boolean): void {
+    if (on === this.lifted) return;
+    this.lifted = on;
+    this.shine.frequency.setTargetAtTime(on ? 11000 : 3400, this.ctx.currentTime, on ? 0.12 : 0.5);
+  }
+
+  private shut(slow: number): void {
+    this.lid.frequency.setTargetAtTime(this.stunned ? 420 : MOODS[this.mood ?? 'menu'].lid, this.ctx.currentTime, slow);
+  }
+  private fade(slow: number): void {
+    this.out.gain.setTargetAtTime(this.volume * MOODS[this.mood ?? 'menu'].loud, this.ctx.currentTime, slow);
   }
 
   /** Put every note up to that moment on the timeline. */
   write(until: number): void {
     const bars = SONG.length * 8;
-    while (this.next < until) {
+    while (this.next < until + 0.2) {
       const at = this.bar % bars;
       const part = SONG[Math.floor(at / 8)];
       this.measure(this.next, part, at % 8);
+      this.sheet.sort((a, b) => a[0] - b[0]);
       this.bar++;
       this.next += BAR;
     }
+    let n = 0;
+    while (n < this.sheet.length && this.sheet[n][0] < until) this.sheet[n++][1]();
+    this.sheet.splice(0, n);
   }
 
   private measure(t: number, part: Part, i: number): void {
+    const at = (when: number, play: (t: number) => void): void => void this.sheet.push([when, () => play(when)]);
     const name = part.chords[i];
     const chord = CHORDS[name];
-    this.pad(t, chord);
+    at(t, (w) => this.pad(w, chord));
     if (part.bass) {
-      this.bass(t, ROOT[name], BEAT * 2.4);
-      this.bass(t + BEAT * 2.5, ROOT[name] + (i % 2 ? 7 : 0), BEAT * 1.4);
+      at(t, (w) => this.bass(w, ROOT[name], BEAT * 2.4));
+      at(t + BEAT * 2.5, (w) => this.bass(w, ROOT[name] + (i % 2 ? 7 : 0), BEAT * 1.4));
     }
     for (let k = 0; k < 8; k++) {
       const n = RIPPLE[(k + (i % 2) * 3) % 8];
       const note = chord[n % chord.length] + 12 + (n >= chord.length ? 12 : 0);
-      this.pluck(t + k * BEAT * 0.5 + Math.random() * 0.012, note, (k % 4 === 0 ? 0.052 : 0.034) * part.ripple * (0.8 + Math.random() * 0.4), k % 2 ? 0.45 : -0.45);
+      at(t + k * BEAT * 0.5 + Math.random() * 0.012, (w) => this.pluck(w, note, (k % 4 === 0 ? 0.052 : 0.034) * part.ripple * (0.8 + Math.random() * 0.4), k % 2 ? 0.45 : -0.45));
     }
-    for (const [b, midi, len] of part.tune?.[i] ?? []) this.keys(t + b * BEAT + Math.random() * 0.015, midi, len * BEAT, 0.12);
+    for (const [b, midi, len] of part.tune?.[i] ?? []) at(t + b * BEAT + Math.random() * 0.015, (w) => this.keys(w, midi, len * BEAT, 0.12));
     if (part.beat) {
-      this.thud(t);
-      this.thud(t + BEAT * 2.5, 0.6);
-      for (let k = 1; k < 8; k += 2) this.brush(t + k * BEAT * 0.5, k === 3 || k === 7 ? 0.03 : 0.016);
+      at(t, (w) => this.thud(w));
+      at(t + BEAT * 2.5, (w) => this.thud(w, 0.6));
+      for (let k = 1; k < 8; k += 2) at(t + k * BEAT * 0.5, (w) => this.brush(w, k === 3 || k === 7 ? 0.03 : 0.016));
     }
+    for (let k = 0; k < 16; k++) at(t + (k * BAR) / 16, (w) => this.race(w, k, ROOT[name], chord, i));
+  }
+
+  /** A sixteenth of a bar of the riding band. */
+  private race(t: number, k: number, root: number, chord: number[], i: number): void {
+    const step = BAR / 16;
+    if (KICK.includes(k)) this.boom(t);
+    // A roll into the next round of eight
+    if (SNARE.includes(k) || (i === 7 && k > 12)) this.crack(t, k % 2 ? 0.1 : 0.17);
+    this.hat(t, k % 2 ? 0.045 : 0.026, k === 15 ? 0.09 : 0.022);
+    this.buzz(t, root + RUN[k], step * 0.82, 0.15, 480);
+    const n = LEAD[(k + i * 3) % 16];
+    this.buzz(t, chord[n % chord.length] + 12 + (n >= chord.length ? 12 : 0), step * 0.5, k % 4 === 0 ? 0.05 : 0.034, 2600);
+  }
+  private hand(t: number, loud: number, die: number): GainNode {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(loud, t + 0.004);
+    g.gain.setTargetAtTime(0, t + 0.006, die);
+    g.connect(this.band);
+    return g;
+  }
+  private boom(t: number): void {
+    const o = this.voice('sine', 135, t, t + 0.4);
+    o.frequency.setTargetAtTime(48, t, 0.028);
+    o.connect(this.hand(t, 0.42, 0.085));
+  }
+  private crack(t: number, loud: number): void {
+    this.dust(t, 1900, 0.7, this.hand(t, loud * 1.5, 0.05));
+    this.voice('triangle', 205, t, t + 0.2).connect(this.hand(t, loud, 0.035));
+  }
+  private hat(t: number, loud: number, die: number): void {
+    this.dust(t, 8200, 0.9, this.hand(t, loud * 1.8, die));
+  }
+  private dust(t: number, f: number, q: number, to: AudioNode): void {
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.hiss;
+    const b = this.ctx.createBiquadFilter();
+    b.type = 'bandpass';
+    b.frequency.value = f;
+    b.Q.value = q;
+    s.connect(b).connect(to);
+    s.start(t);
+  }
+  /** Bass and lead: a saw with the edge taken off. */
+  private buzz(t: number, midi: number, len: number, loud: number, bright: number): void {
+    const low = this.ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.setValueAtTime(bright * 2.2, t);
+    low.frequency.setTargetAtTime(bright * 0.6, t, 0.05);
+    this.voice('sawtooth', hz(midi), t, t + len + 0.2).connect(low).connect(this.hand(t, loud, len * 0.45));
   }
 
   private voice(type: OscillatorType, f: number, from: number, to: number): OscillatorNode {

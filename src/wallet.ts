@@ -104,6 +104,12 @@ export class Wallet {
     return { total, why: why.join(', ') || 'for finishing' };
   }
 
+  /** A reward from outside a run. */
+  gain(n: number): void {
+    this.data.bolts += n;
+    this.save();
+  }
+
   count(slot: Slot): [number, number] {
     const all = ITEMS.filter((i) => i.slot === slot);
     return [all.filter((i) => this.owned.has(i.id)).length, all.length];
