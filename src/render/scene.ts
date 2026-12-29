@@ -3,9 +3,11 @@ import { LOD_STEPS, chunkIndex, type Built } from '../gen/build';
 import { LOOSE } from '../gen/furnish';
 import { LOOKS, SKY_LOOKS, type Look, type SkyLook } from '../gen/looks';
 import { HALF, type MapData } from '../gen/map';
-import { skyOf } from '../gen/spec';
+import { roadless, skyOf } from '../gen/spec';
 import { Rng, noise2 } from '../sim/rng';
 import type { World } from '../sim/world';
+import { makeBackdrop } from './backdrop';
+import { Afloat, fillWaters } from './afloat';
 import { groundMaterial } from './ground';
 import { drawProp } from './kitMesh';
 import { landmarkGeometry } from './landmark';
@@ -58,10 +60,12 @@ export class WorldView {
     this.sky = SKY_LOOKS[skyOf(map.spec.seed)];
     // Always somewhere ahead of you, a little to one side.
     const r = new Rng(map.spec.seed ^ 0x50b).next();
-    this.sunTurn = (r < 0.5 ? -1 : 1) * (0.16 + r * 0.42);
+    this.sunTurn = map.spawn.heading + (r < 0.5 ? -1 : 1) * (0.16 + r * 0.42);
     this.buildGround(built);
     this.group.add(makeWater(built.depth, this.look, this.sky));
     for (const p of map.ponds) this.group.add(makePond(p, map, this.look, this.sky));
+    const sea = new Afloat();
+    this.group.add(...fillWaters(map, this.look, (x, z) => world.terrainHeight(x, z), sea), ...makeBackdrop(map, this.look, this.sunTurn, this.sky.high, sea));
     this.buildObstacles();
     this.buildRoadside();
     this.buildLandmark();
@@ -110,6 +114,14 @@ export class WorldView {
   }
 
   private buildGround(built: Built): void {
+    if (built.roof.pos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(built.roof.pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(built.roof.nor, 4, true));
+      const m = new THREE.Mesh(g, groundMaterial(this.map, built.paint, true));
+      m.castShadow = m.receiveShadow = true;
+      this.group.add(m);
+    }
     const mat = groundMaterial(this.map, built.paint);
     const index = LOD_STEPS.map((s) => new THREE.BufferAttribute(chunkIndex(s), 1));
     for (const c of built.chunks) {
@@ -190,7 +202,8 @@ export class WorldView {
           plank(s * (o.hx + 0.05), 0, 0, 0.2, 0.45, long);
           if (!big) continue;
           for (const f of [o.hz - 0.4, 0]) m.box(s * (o.hx - 0.4), f * up - 3.7, f * run, 0.35, 7, 0.35);
-          // Pennants, visible from far away
+          // Pennants on the ones the road needs. The others you have to notice yourself.
+          if (!this.map.gaps.some((g) => !g.plain && (g.x - o.x) ** 2 + (g.z - o.z) ** 2 < 150)) continue;
           m.paint('#fff3dc', 0.02).box(s * (o.hx + 0.5), 3, o.hz - 0.4, 0.16, 7, 0.16);
           m.paint('#ff6a2b', 0.03).box(s * (o.hx + 1.5), 5.9, o.hz - 0.4, 1.9, 1.1, 0.08);
           m.paint('#80563d', 0.05);
@@ -281,7 +294,12 @@ export class WorldView {
       const m = this.part(at.x, at.z);
       m.frame(at.x, 0, at.z, at.heading).paint(hex, 0.03).box(a, y, f, w, h, d);
     };
-    const line = (at: At, half: number, f0: number): void => {
+    /** What you ride on there: the ground, or a deck about `near` high. */
+    const top = (x: number, z: number, near: number): number => {
+      world.gather(x, z, 2);
+      return world.groundHeight(x, z, near + 1.2);
+    };
+    const line = (at: At, half: number, f0: number, near: number): void => {
       const n = Math.round(half / 0.75) * 2;
       const w = (half * 2) / n;
       for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) {
@@ -289,30 +307,36 @@ export class WorldView {
         const f = f0 + j * w;
         const x = at.x + Math.cos(at.heading) * a + Math.sin(at.heading) * f;
         const z = at.z - Math.sin(at.heading) * a + Math.cos(at.heading) * f;
-        box(at, w, 0.05, w, a, world.terrainHeight(x, z) + 0.02, f, (i + j) % 2 ? '#fff3dc' : '#2c2433');
+        box(at, w, 0.05, w, a, top(x, z, near) + 0.02, f, (i + j) % 2 ? '#fff3dc' : '#2c2433');
       }
     };
-    line(spawn, roadHalf, 3);
-    line(goal, roadHalf, 0);
-    const y = world.terrainHeight(goal.x, goal.z);
+    line(spawn, roadHalf, 3, spawn.y ?? 0);
+    line(goal, roadHalf, 0, goal.y);
+    const { ends } = map;
+    const y = top(goal.x, goal.z, goal.y);
     const gate = (at: At, half: number, high: number, thick: number, a: string, b: string): void => {
-      const base = world.terrainHeight(at.x, at.z);
+      const base = y;
       for (const s of [-1, 1]) for (let k = -1; k < 6; k++) box(at, thick, high / 6, thick, s * half, base + ((k + 0.5) * high) / 6, 0, k % 2 ? a : b);
       for (let k = -6; k <= 6; k++) box(at, half / 6.4, high * 0.16, thick * 0.75, (k * half) / 6.5, base + high * 1.05, 0, k % 2 ? a : b);
     };
-    gate(goal, goal.half, 15, 1.6, '#fff3dc', '#ff6a2b');
+    // As grand as there is room for
+    const big = ends.goal === 'gate';
+    const [wide, high] = big ? [goal.half, 15] : ends.goal === 'cave' ? [roadHalf + 1.2, 7] : ends.goal === 'ship' ? [7.6, 8.5] : [roadHalf + 1.4, 9.5];
+    gate(goal, wide, high, big ? 1.6 : 0.8, '#fff3dc', '#ff6a2b');
     // A chequered band under the arch
-    for (let k = -10; k <= 10; k++) for (let r = 0; r < 2; r++) box(goal, goal.half / 10.8, 0.95, 0.5, (k * goal.half) / 10.8, y + 13.4 - r * 0.95, 0, (k + r) % 2 ? '#fff3dc' : '#2c2433');
-    // Chequered flags on poles at the start
-    for (const s of [-1, 1]) {
-      const a = s * (roadHalf + 1.6);
-      const b = world.terrainHeight(spawn.x + Math.cos(spawn.heading) * a, spawn.z - Math.sin(spawn.heading) * a);
+    for (let k = -10; k <= 10; k++) for (let r = 0; r < 2; r++) box(goal, wide / 10.8, 0.95, big ? 0.5 : 0.3, (k * wide) / 10.8, y + high - 1.6 - r * 0.95, 0, (k + r) % 2 ? '#fff3dc' : '#2c2433');
+    // Chequered flags on poles at the start, where there is ground to put them in
+    if (!['barn', 'ship'].includes(ends.start)) for (const s of [-1, 1]) {
+      const a = s * (roadHalf + (ends.decks[0]?.from <= 6 ? 1.1 : 1.6));
+      const b = top(spawn.x + Math.cos(spawn.heading) * a, spawn.z - Math.sin(spawn.heading) * a, spawn.y ?? 0);
       for (let k = 0; k < 6; k++) box(spawn, 0.2, 1.05, 0.2, a, b + k, 3, k % 2 ? '#fff3dc' : '#ff6a2b');
       for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) box(spawn, 0.42, 0.42, 0.06, a + s * (0.34 + i * 0.42), b + 5.2 - j * 0.42, 3, (i + j) % 2 ? '#fff3dc' : '#2c2433');
     }
 
     // Posts on both sides, close together so speed shows
-    for (let i = 8; i < road.length / 2 - 8; i += 5) {
+    const n = road.length / 2;
+    const [i0, i1] = [ends.start === 'gate' ? 8 : ends.free[0], ends.goal === 'gate' ? n - 8 : ends.free[1] + 8];
+    if (!roadless(map.layout)) for (let i = i0; i < i1; i += 5) {
       if (map.gaps.some((g) => i > g.at - 5 && i < g.at + g.length / 4 + 3)) continue;
       if (map.stretches.some((s) => (s.kind === 'bridge' || s.kind === 'cave') && i > s.from - 2 && i < s.to + 2)) continue;
       const dx = road[i * 2 + 2] - road[i * 2 - 2];
@@ -402,8 +426,9 @@ export class WorldView {
       const turn = seeded.next() * 6.28;
       const tall = 0.8 + seeded.next() * 0.5;
       const rich = noise2(x / 9, z / 9, 41);
-      if (Math.abs(x) > HALF - 3 || Math.abs(z) > HALF - 3 || rich < 0.62 - look.blades * 0.3 || world.surfaceAt(x, z) !== 0) continue;
-      const h = world.terrainHeight(x, z);
+      if (Math.abs(x) > HALF - 3 || Math.abs(z) > HALF - 3 || rich < 0.62 - look.blades * 0.3) continue;
+      const h = world.landHeight(x, z, 1e9);
+      if (h === world.terrainHeight(x, z) ? world.surfaceAt(x, z) !== 0 : Math.abs(world.landHeight(x + 1, z + 1, 1e9) - h) > 0.9) continue;
       const k = 0.75 + rich * 0.95;
       M.compose(V.set(x, h - 0.02, z), Q.setFromAxisAngle(UP, turn), S.set(k, k * tall, k));
       p.mesh.setMatrixAt(n++, M);

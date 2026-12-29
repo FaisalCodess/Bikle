@@ -29,17 +29,30 @@ export interface WaterZone {
   round?: boolean;
 }
 
+/** Land over a cave: the hill the way it was before anybody dug through it. */
+export interface Roof {
+  /** Per grid point: height of the land up there, or NO_ROOF. */
+  top: Float32Array;
+  /** Per cell: 0, or 1 + which cave it covers. */
+  cell: Uint8Array;
+  /** Per cave, the plane of either mouth: x, z and the way in, as x and z. */
+  mouths: Float32Array;
+}
+export const NO_ROOF = -1000;
+
 export interface WorldData {
   /** Terrain is a square of `cells` x `cells`, centred on the origin. */
   cells: number;
   cellSize: number;
   heights: Float32Array; // (cells+1)^2, row by z then x
   surface: Uint8Array; // per cell: 0 grass, 1 dirt, 2 rock, 3 sand
+  roof?: Roof;
   obstacles: Obstacle[];
   water: WaterZone[];
-  spawn: { x: number; z: number; heading: number };
+  /** `y` where you don't start on the ground itself. */
+  spawn: { x: number; z: number; heading: number; y?: number };
   /** Finish line, crossed in the direction of `heading` (default +Z). */
-  goal?: { x: number; z: number; half: number; heading?: number };
+  goal?: { x: number; z: number; half: number; heading?: number; /** Riding past far below it doesn't count. */ y?: number };
 }
 
 const GRID = 6; // metres per bucket
@@ -132,20 +145,24 @@ export class World {
     let gz = (z + this.half) / cellSize;
     gx = gx < 0 ? 0 : gx > cells - 0.0001 ? cells - 0.0001 : gx;
     gz = gz < 0 ? 0 : gz > cells - 0.0001 ? cells - 0.0001 : gz;
-    const ix = Math.floor(gx);
-    const iz = Math.floor(gz);
-    const fx = gx - ix;
-    const fz = gz - iz;
-    const row = cells + 1;
-    const i = iz * row + ix;
-    const h00 = heights[i];
-    const h10 = heights[i + 1];
-    const h01 = heights[i + row];
-    const h11 = heights[i + row + 1];
-    // Same diagonal as the rendered mesh, so wheels sit exactly on the visible ground.
-    return fx + fz <= 1
-      ? h00 + (h10 - h00) * fx + (h01 - h00) * fz
-      : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
+    return across(heights, cells, gx, gz);
+  }
+
+  /** The land under somebody at a height of `maxY` or less: the hilltop if they are up there, the floor of the cave if not. */
+  landHeight(x: number, z: number, maxY: number): number {
+    const y = this.terrainHeight(x, z);
+    const { roof, cells, cellSize } = this.data;
+    if (!roof) return y;
+    const gx = (x + this.half) / cellSize;
+    const gz = (z + this.half) / cellSize;
+    if (gx < 0 || gz < 0 || gx >= cells || gz >= cells) return y;
+    const id = roof.cell[Math.floor(gz) * cells + Math.floor(gx)];
+    if (id === 0) return y;
+    const m = (id - 1) * 8;
+    const { mouths, top } = roof;
+    if ((x - mouths[m]) * mouths[m + 2] + (z - mouths[m + 1]) * mouths[m + 3] < 0 || (x - mouths[m + 4]) * mouths[m + 6] + (z - mouths[m + 5]) * mouths[m + 7] < 0) return y;
+    const up = across(top, cells, gx, gz);
+    return up > y && up <= maxY ? up : y;
   }
 
   /**
@@ -153,7 +170,7 @@ export class World {
    * no higher than `maxY`.
    */
   groundHeight(x: number, z: number, maxY: number): number {
-    let h = this.terrainHeight(x, z);
+    let h = this.landHeight(x, z, maxY);
     const { obstacles } = this.data;
     for (let k = 0; k < this.nearCount; k++) {
       const i = this.near[k];
@@ -199,6 +216,21 @@ export class World {
     if (ix < 0 || iz < 0 || ix >= cells || iz >= cells) return 0;
     return surface[iz * cells + ix];
   }
+}
+
+/** Height between grid points. Same diagonal as the rendered mesh, so wheels sit exactly on the visible ground. */
+function across(h: Float32Array, cells: number, gx: number, gz: number): number {
+  const ix = Math.floor(gx);
+  const iz = Math.floor(gz);
+  const fx = gx - ix;
+  const fz = gz - iz;
+  const row = cells + 1;
+  const i = iz * row + ix;
+  const h00 = h[i];
+  const h10 = h[i + 1];
+  const h01 = h[i + row];
+  const h11 = h[i + row + 1];
+  return fx + fz <= 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fz : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
 }
 
 /** Yaw about Y, then pitch about local X. Logs lie along local X. */

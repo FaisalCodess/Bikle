@@ -18,7 +18,7 @@ import { blueprint } from './render/blueprint';
 import { Post } from './render/post';
 import { WorldView, ownShadow, wind } from './render/scene';
 import { LIGHT, Sky } from './render/sky';
-import { dailySpec, mapHash, mapKey, parseHash, today, type MapSpec } from './gen/spec';
+import { dailySpec, layoutOf, mapHash, mapKey, parseHash, roadless, today, wayName, type MapSpec } from './gen/spec';
 import { Ghost, Recorder } from './ghost';
 import { Loader, type Loaded } from './loader';
 import { ghostOf, submit } from './online';
@@ -29,7 +29,7 @@ import { clamp } from './sim/dmath';
 import { BikeSim, BikeState, Ev } from './sim/bike';
 import { quantise, type SimInput } from './sim/input';
 import { DT } from './sim/tuning';
-import { RARITIES, RARITY_COLOUR } from './items';
+import { RARITIES, RARITY_COLOUR, type Slot } from './items';
 import { Menu, timeText } from './ui/menu';
 import { BOLT } from './ui/shop';
 import { loadWallet } from './wallet';
@@ -76,9 +76,12 @@ async function boot(): Promise<void> {
   scene.add(bike.mesh, rival.mesh);
   const dust = new Puffs(320);
   const skids = new Skids();
+  const sample = new Skids(80, 0.18); // the trail being looked at in the garage
+  let looking: Slot | null = null; // what is being chosen there
+  let laid = 0; // how much of the sample is on the ground, 0..1
   const air = new Air();
   const crate = new Crate();
-  scene.add(dust.mesh, skids.mesh, air.mesh, crate.group);
+  scene.add(dust.mesh, skids.mesh, sample.mesh, air.mesh, crate.group);
   ownShadow(bike.mesh);
   const chase = new ChaseCamera();
   const gauges = new Gauges();
@@ -97,7 +100,7 @@ async function boot(): Promise<void> {
   let rivalRun: { spec: MapSpec; name: string; ticks: number; ghost: string } | null = null;
   let over = 0; // seconds since the run ended in water or a crash
 
-  const terrainAt = (x: number, z: number): number => cur.world.terrainHeight(x, z);
+  const terrainAt = (x: number, z: number): number => cur.world.landHeight(x, z, shown.y + 2);
   const anim = new BikeAnimator(terrainAt);
   const ghostAnim = new BikeAnimator(terrainAt);
   const sound = new Sound();
@@ -159,9 +162,13 @@ async function boot(): Promise<void> {
     showHints();
   };
   /** Put on what is worn, or something that is only being tried on. */
-  const dress = (worn = wallet.data.worn): void => {
+  const dress = (worn = wallet.data.worn, slot: Slot | null = null): void => {
     outfit.wear(worn);
-    skids.dye(outfit.trail.colours, outfit.trail.dashed);
+    const { colours: hues, dashed } = outfit.trail;
+    skids.dye(hues, dashed);
+    sample.dye(hues, dashed, 8 / hues.length); // every colour once round the ring
+    looking = slot;
+    laid = 0;
     settings.paint = wallet.paint();
   };
   const resize = (): void => {
@@ -421,7 +428,7 @@ async function boot(): Promise<void> {
   const showBest = (): void => {
     const r = resultOf(cur.spec);
     const rivalled = rivalRun && mapKey(rivalRun.spec) === mapKey(cur.spec) ? rivalRun : null;
-    bestLine.textContent = rivalled ? `${rivalled.name} ${timeText(rivalled.ticks)}` : r ? `Best ${timeText(r.times[0])}` : `By road ${timeText(cur.roadTicks)}`;
+    bestLine.textContent = rivalled ? `${rivalled.name} ${timeText(rivalled.ticks)}` : r ? `Best ${timeText(r.times[0])}` : `${wayName(cur.spec)} ${timeText(cur.roadTicks)}`;
   };
   const NAMES = ['', '', 'Double ', 'Triple ', 'Quad '];
 
@@ -513,7 +520,7 @@ async function boot(): Promise<void> {
           const place = resultOf(cur.spec)!.times.indexOf(v) + 1;
           $('result-time').textContent = timeText(v);
           $('result-note').textContent = !before
-            ? v < cur.roadTicks ? `${((cur.roadTicks - v) * DT).toFixed(1)} s faster than the road` : 'First finish. Now find a shortcut.'
+            ? v < cur.roadTicks ? `${((cur.roadTicks - v) * DT).toFixed(1)} s faster than ${roadless(layoutOf(cur.spec.seed)) ? 'the long way round' : 'the road'}` : 'First finish. Now find a shortcut.'
             : v < before ? `New best, ${gap} faster` : `${gap} off your best${place > 1 ? `, your number ${place}` : ''}`;
           $('result').classList.toggle('record', !before || v < before);
           const pay = wallet.earn({ first: !had, best: had && v < before, beatRoad: v < cur.roadTicks, daily: cur.spec.day === today() });
@@ -529,6 +536,49 @@ async function boot(): Promise<void> {
         }
         case Ev.Start:
           break;
+      }
+    }
+  };
+
+  /** One puff of whatever your boost is made of, behind something moving at (vx, vy, vz). */
+  const boostPuff = (x: number, y: number, z: number, vx: number, vy: number, vz: number): void => {
+    const { colours: hues, shape } = outfit.boost;
+    const flame = shape === 'flame';
+    if (!flame && Math.random() > 0.6) return;
+    const wide = flame ? 2 : 5;
+    const k = flame ? 0.75 : 0.45;
+    dust.emit(x, y, z, vx * k + (Math.random() - 0.5) * wide, vy * 0.7 + Math.random() * (flame ? 1 : 3), vz * k + (Math.random() - 0.5) * wide,
+      flame ? 0.1 + Math.random() * 0.12 : 0.05 + Math.random() * 0.07, flame ? 0.1 + Math.random() * 0.14 : 0.5 + Math.random() * 0.6, flame ? -2 : shape === 'float' ? -1.5 : 6, flame ? 0.2 : 0.4, hues[Math.floor(Math.random() * hues.length)]);
+  };
+
+  /** In the garage a parked bike shows what you only see on the road: a ring of tyre marks, or its boost going off. */
+  const showOff = (dt: number): void => {
+    const yaw = bike.mesh.rotation.y;
+    const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+    const at = bike.mesh.position;
+    const r = anim.rear;
+    const [x, z] = [at.x + r.x * fz + r.z * fx, at.z - r.x * fx + r.z * fz];
+    sample.clear();
+    if (looking === 'trail') {
+      laid = Math.min(1, laid + dt * 0.9);
+      const plain = outfit.trail.colours[0].getHex() === 0;
+      const R = 1.4;
+      const n = 40;
+      for (let k = 0; k <= n * laid; k++) {
+        // Round and round, ending where the back tyre stands
+        const a = (k / n) * Math.PI * 1.9;
+        const [side, on] = [R * (1 - Math.cos(a)), -R * Math.sin(a)];
+        const [px, pz] = [x + fz * side + fx * on, z - fx * side + fz * on];
+        cur.world.gather(px, pz, 2);
+        const y = cur.world.groundHeight(px, pz, shown.y + 0.8);
+        if (Math.abs(y - shown.y) < 1) sample.draw(px, y, pz, plain ? 0.5 : 0.85, plain ? 0.085 : 0.12);
+        else sample.lift();
+      }
+    } else if (looking === 'boost') {
+      roost += dt * 110;
+      while (roost >= 1) {
+        roost--;
+        boostPuff(x, anim.rootY + r.y + 0.45, z, -fx * 16, 0, -fz * 16);
       }
     }
   };
@@ -553,15 +603,7 @@ async function boot(): Promise<void> {
     roost += dt * (s.boosting ? 110 : pushing ? (48 + s.drift * 110) : 0);
     while (roost >= 1) {
       roost--;
-      if (s.boosting) {
-        const { colours: hues, shape } = outfit.boost;
-        const flame = shape === 'flame';
-        const wide = flame ? 2 : 5;
-        const hue = hues[Math.floor(Math.random() * hues.length)];
-        if (flame || Math.random() < 0.6)
-          dust.emit(x, y + 0.45, z, s.vx * (flame ? 0.75 : 0.45) + (Math.random() - 0.5) * wide, s.vy * 0.7 + Math.random() * (flame ? 1 : 3), s.vz * (flame ? 0.75 : 0.45) + (Math.random() - 0.5) * wide,
-            flame ? 0.1 + Math.random() * 0.12 : 0.05 + Math.random() * 0.07, flame ? 0.1 + Math.random() * 0.14 : 0.5 + Math.random() * 0.6, flame ? -2 : shape === 'float' ? -1.5 : 6, flame ? 0.2 : 0.4, hue);
-      }
+      if (s.boosting) boostPuff(x, y + 0.45, z, s.vx, s.vy, s.vz);
       if (pushing && (!s.boosting || Math.random() < 0.4)) {
         const spread = 2 + s.drift * 3;
         dust.emit(x, y + 0.08, z, s.vx * 0.72 + (Math.random() - 0.5) * spread, 0.8 + Math.random() * 2.6, s.vz * 0.72 + (Math.random() - 0.5) * spread, 0.03 + Math.random() * 0.05, 0.16 + Math.random() * 0.24, 9, 0.35, surfaceColour(x, z));
@@ -621,7 +663,7 @@ async function boot(): Promise<void> {
     outfit.update(wind.value, dt, riding ? shown.speed : 0);
     bike.mesh.visible = !boxes;
     if ((crate.group.visible = boxes)) {
-      crate.group.position.set(shown.x, terrainAt(shown.x, shown.z), shown.z);
+      crate.group.position.set(shown.x, shown.y, shown.z);
       crate.group.rotation.y = shown.heading + Math.PI - 0.42 + turned;
       crate.update(dt);
     }
@@ -641,7 +683,9 @@ async function boot(): Promise<void> {
     } else rival.mesh.visible = false;
 
     // In the menu the bike is parked facing you, with the map stretching out behind it.
-    parked += ((home ? 2.5 + Math.sin(wind.value * 0.15) * 0.3 + turned : 0) - parked) * (1 - Math.exp(-(riding ? 9 : 7) * dt));
+    // Side on when there is something behind it to see.
+    const garage = home && menu.page === 'garage';
+    parked += ((home ? (garage && looking === 'boost' ? 1.75 : 2.5) + Math.sin(wind.value * 0.15) * 0.3 + turned : 0) - parked) * (1 - Math.exp(-(riding ? 9 : 7) * dt));
     if (!home && Math.abs(parked) < 0.001) parked = 0;
     bike.mesh.rotation.y = shown.heading + parked;
     if (riding) chase.look(input.lookX, input.lookY);
@@ -662,7 +706,8 @@ async function boot(): Promise<void> {
     sun.target.position.set(shown.x + Math.sin(shown.heading) * 22, shown.y, shown.z + Math.cos(shown.heading) * 22);
     sun.position.copy(sun.target.position).addScaledVector(LIGHT, 130);
     if (riding) trail(dt);
-    dust.update(riding || boxes ? dt : 0);
+    if ((sample.mesh.visible = garage)) showOff(dt);
+    dust.update(riding || boxes || home ? dt : 0);
     debris.update(riding ? dt : 0);
     view.update(shown.x, shown.z, density, reach);
     air.update(chase.camera, density);

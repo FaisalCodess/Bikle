@@ -201,9 +201,11 @@ export class Skids {
   private was = 0;
   private colours: THREE.Color[] = [new THREE.Color(0)];
   private dashed = false;
+  private melt = 5;
   private far = 0; // metres drawn, so colours repeat evenly
 
-  constructor(private readonly count = 6000) {
+  /** `step` is the shortest piece of mark, in metres. */
+  constructor(private readonly count = 6000, private readonly step = 0.45) {
     this.pos = new THREE.BufferAttribute(new Float32Array(count * 12), 3);
     this.fade = new THREE.BufferAttribute(new Uint8Array(count * 16), 4, true);
     this.pos.setUsage(THREE.DynamicDrawUsage);
@@ -221,15 +223,16 @@ export class Skids {
     this.mesh.frustumCulled = false;
     g.setDrawRange(0, 0);
   }
-  /** Colours to run through along the way: melting into each other, or one after the other. */
-  dye(colours: THREE.Color[], dashed: boolean): void {
+  /** Colours to run through along the way: melting into each other over `melt` metres, or one after the other. */
+  dye(colours: THREE.Color[], dashed: boolean, melt = 5): void {
     this.colours = colours;
+    this.melt = melt;
     this.dashed = dashed;
   }
   private tint(o: number, at: number): void {
     const list = this.colours;
     const f = this.fade.array;
-    const u = at / (this.dashed ? 1.6 : 5);
+    const u = at / (this.dashed ? 1.6 : this.melt);
     const i = Math.floor(u);
     const a = list[i % list.length];
     const b = this.dashed ? a : list[(i + 1) % list.length];
@@ -244,6 +247,7 @@ export class Skids {
   clear(): void {
     this.on = false;
     this.next = 0;
+    this.far = 0;
     this.mesh.geometry.setDrawRange(0, 0);
   }
 
@@ -261,7 +265,7 @@ export class Skids {
     const dx = x - this.lx;
     const dz = z - this.lz;
     const l = Math.sqrt(dx * dx + dz * dz);
-    if (l < 0.45) return;
+    if (l < this.step) return;
     if (l > 4) {
       this.on = false;
       return;

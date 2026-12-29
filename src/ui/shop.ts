@@ -16,8 +16,8 @@ export interface Shell {
 }
 export interface ShopHooks {
   wallet: Wallet;
-  /** Put these on the bike in the menu; without them, what you really wear. */
-  dress(worn?: Record<Slot, string>): void;
+  /** Put these on the bike in the menu; without them, what you really wear. `slot` is what is being looked at. */
+  dress(worn?: Record<Slot, string>, slot?: Slot): void;
   /** Which closed box stands on show. */
   stage(kind: BoxKind): void;
   /** Shake it and burst it open. Ends when the lid flies off. */
@@ -64,7 +64,7 @@ export class Shop {
       const own = wallet.owned.has(id);
       if (own) wallet.wear(id);
       // Things you don't have yet can be tried on in here.
-      this.hooks.dress({ ...wallet.data.worn, [slot]: id });
+      this.hooks.dress({ ...wallet.data.worn, [slot]: id }, slot);
       const i = itemOf.get(id)!;
       cards.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.id === id)));
       menu.sheet.querySelector('.now')!.innerHTML = `<b>${i.name}</b>${chip(i)}<em>${own ? 'On your bike' : 'Trying it on. Find it in a box.'}</em>`;

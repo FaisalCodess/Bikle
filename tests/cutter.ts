@@ -1,57 +1,95 @@
-import { heading, type MapData } from '../src/gen/map';
-import { BikeSim, Ev } from '../src/sim/bike';
-import { clamp } from '../src/sim/dmath';
-import type { SimInput } from '../src/sim/input';
+import type { MapData } from '../src/gen/map';
 import type { World } from '../src/sim/world';
 
+const SIZE = 5; // metres per square
+
 /**
- * A reckless robot that leaves the road, takes the ramps and dodges what it can see.
- * It proves that shortcuts are real.
+ * Metres from where the road leaves the start to where it reaches the goal, by the shortest way a bike could ride, over land and off the open ramps.
+ * It proves there is more to find than the road and the shortcuts that were built: those count for nothing here,
+ * `barred` keeps it off the latter.
  */
-export function rideShortcut(map: MapData, world: World, legs: { x: number; z: number; ramp?: { dx: number; dz: number } }[], care = 1.3): { ticks: number | null; why: string; crashes: number } {
-  const sim = new BikeSim(world);
-  const s = sim.s;
-  const input: SimInput = { steer: 0, throttle: 1, brake: 0, boost: false, drift: false, jump: false };
-  let at = 0;
-  let want = s.heading;
-  const wrap = (a: number): number => a - Math.round(a / 6.283185307179586) * 6.283185307179586;
-  for (let k = 0; k < 120 * 60; k++) {
-    let t = legs[at];
-    if (t.ramp ? (s.x - t.x) * t.ramp.dx + (s.z - t.z) * t.ramp.dz > 1 : (s.x - t.x) ** 2 + (s.z - t.z) ** 2 < 100) if (at < legs.length - 1) t = legs[++at];
-    if (k % 6 === 0 && s.grounded) {
-      const to = heading(t.x - s.x, t.z - s.z);
-      let best = 1e9;
-      const seen = map.obstacles.filter((o) => Math.abs(o.x - s.x) < 47 && Math.abs(o.z - s.z) < 47);
-      for (let c = 0; c < 23; c++) {
-        const a = to + (c % 2 ? 1 : -1) * Math.ceil(c / 2) * 0.09;
-        const fx = Math.sin(a);
-        const fz = Math.cos(a);
-        let cost = Math.abs(wrap(a - to)) * 1.2 + Math.abs(wrap(a - s.heading)) * 0.4;
-        const reach = Math.min(44, Math.sqrt((t.x - s.x) ** 2 + (t.z - s.z) ** 2));
-        for (const o of seen) {
-          if (o.breakable || (o.kind === 'deck' && t.ramp && (o.x - t.x) ** 2 + (o.z - t.z) ** 2 < 200)) continue;
-          const along = (o.x - s.x) * fx + (o.z - s.z) * fz;
-          if (along < 0 || along > reach) continue;
-          if (Math.abs((o.x - s.x) * fz - (o.z - s.z) * fx) < Math.max(o.hx, o.hz) + care) cost += 3 - along / 25;
-        }
-        // Water and cliffs in the way, unless a ramp is about to deal with them
-        for (let d = 8; d < reach; d += 6) if (world.terrainHeight(s.x + fx * d, s.z + fz * d) < 0.3) cost += 2.5;
-          else if (world.terrainHeight(s.x + fx * d, s.z + fz * d) - world.terrainHeight(s.x + fx * (d - 5), s.z + fz * (d - 5)) > 4) cost += 2.5;
-        if (cost < best) (best = cost), (want = a);
+export function shortestWay(map: MapData, world: World, barred: (x: number, z: number) => boolean): { metres: number; ramps: number } {
+  const half = world.half - 10;
+  const dim = Math.floor((half * 2) / SIZE);
+  const at = (x: number, z: number): number => Math.round((z + half) / SIZE) * dim + Math.round((x + half) / SIZE);
+  const xOf = (i: number): number => (i % dim) * SIZE - half;
+  const zOf = (i: number): number => Math.floor(i / dim) * SIZE - half;
+  const y = Float32Array.from({ length: dim * dim }, (_, i) => world.terrainHeight(xOf(i), zOf(i)));
+  const shut = Uint8Array.from(y, (h, i) => (h < 0.2 || barred(xOf(i), zOf(i)) ? 1 : 0));
+  const jumps = new Map<number, [number, number][]>();
+  for (const o of map.obstacles) {
+    if (o.look === 'ramp') {
+      const [dx, dz] = [Math.sin(o.yaw), Math.cos(o.yaw)];
+      const from = at(o.x - dx * 25, o.z - dz * 25);
+      jumps.set(from, [...(jumps.get(from) ?? []), [at(o.x + dx * 52, o.z + dz * 52), 80]]);
+    } else if (o.look === 'bridge') {
+      // Bridges carry you over water, unless they belong to a shortcut.
+      if (!barred(o.x, o.z)) for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) shut[at(o.x + a * SIZE, o.z + b * SIZE)] = 2;
+    } else if (!o.breakable && o.kind !== 'deck' && o.y - o.hy < world.terrainHeight(o.x, o.z) + 2) {
+      const r = Math.max(1.5, Math.min(o.hx, o.hz) + 1);
+      const long = Math.max(o.hx, o.hz);
+      const [dx, dz] = o.hx > o.hz ? [Math.cos(o.yaw), -Math.sin(o.yaw)] : [Math.sin(o.yaw), Math.cos(o.yaw)];
+      for (let k = -long; k <= long; k += 2) {
+        const i = at(o.x + dx * k, o.z + dz * k);
+        if (r > 1.8 && shut[i] === 0) shut[i] = 1;
       }
     }
-    input.steer = clamp(-wrap(want - s.heading) * 3, -1, 1);
-    input.jump = false;
-    if (t.ramp && s.grounded) {
-      const along = (s.x - t.x) * t.ramp.dx + (s.z - t.z) * t.ramp.dz;
-      if (along > -4 && Math.abs((s.x - t.x) * t.ramp.dz - (s.z - t.z) * t.ramp.dx) < 6) input.jump = true;
-    }
-    sim.step(input);
-    for (let e = 0; e < sim.evCount; e++) {
-      if (sim.evType[e] === Ev.Crash) return { ticks: null, why: `crash ${s.x.toFixed(0)},${s.z.toFixed(0)} leg ${at}`, crashes: 1 };
-      if (sim.evType[e] === Ev.Drown) return { ticks: null, why: `water ${s.x.toFixed(0)},${s.z.toFixed(0)} leg ${at}`, crashes: 0 };
-    }
-    if (sim.finished) return { ticks: sim.clock, why: '', crashes: 0 };
   }
-  return { ticks: null, why: `slow ${s.x.toFixed(0)},${s.z.toFixed(0)} leg ${at}`, crashes: 0 };
+  const best = new Float32Array(dim * dim).fill(Infinity);
+  const flown = new Uint8Array(dim * dim);
+  const queue: number[][] = [];
+  const reach = (i: number, d: number, n: number): void => {
+    if (d >= best[i]) return;
+    best[i] = d;
+    flown[i] = n;
+    (queue[Math.floor(d / SIZE)] ??= []).push(i);
+  };
+  // The start and the goal may hang in the air, so go from where the ground begins to where it ends.
+  const [a, b] = map.ends.free;
+  const goal = at(map.road[b * 2], map.road[b * 2 + 1]);
+  reach(at(map.road[a * 2], map.road[a * 2 + 1]), 0, 0);
+  for (let q = 0; q < queue.length; q++) {
+    for (const i of queue[q] ?? []) {
+      if (Math.floor(best[i] / SIZE) < q) continue;
+      if (i === goal) return { metres: best[i], ramps: flown[i] };
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]]) {
+        const j = i + b * dim + a;
+        const l = Math.sqrt(a * a + b * b) * SIZE;
+        if (j < 0 || j >= best.length || shut[j] === 1) continue;
+        // Not up a cliff. Down one is fine: nobody gets hurt falling.
+        if (shut[j] !== 2 && shut[i] !== 2 && y[j] - y[i] > l * 0.7) continue;
+        reach(j, best[i] + l, flown[i]);
+      }
+      for (const [j, l] of jumps.get(i) ?? []) if (shut[j] !== 1) reach(j, best[i] + l, flown[i] + 1);
+    }
+  }
+  return { metres: Infinity, ramps: 0 };
+}
+
+/** Metres from the start to the goal of a map without a road, hopping from island to island by jumps of at most `far` metres. */
+export function shortestHops(map: MapData, world: World, far: number): number {
+  const dim = Math.floor((world.half * 2) / SIZE);
+  const xy = (i: number): [number, number] => [(i % dim) * SIZE - world.half, Math.floor(i / dim) * SIZE - world.half];
+  const y = Float32Array.from({ length: dim * dim }, (_, i) => world.terrainHeight(...xy(i)));
+  const near = (x: number, z: number): number => Math.round((z + world.half) / SIZE) * dim + Math.round((x + world.half) / SIZE);
+  const steps: [number, number][] = [];
+  const r = Math.floor(far / SIZE);
+  for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if ((a || b) && Math.hypot(a, b) * SIZE <= far) steps.push([a, b]);
+  const [a, b] = map.ends.free;
+  const goal = near(map.road[b * 2], map.road[b * 2 + 1]);
+  const best = new Float32Array(dim * dim).fill(Infinity);
+  const queue: number[][] = [];
+  const reach = (i: number, d: number): void => {
+    if (d < best[i]) (best[i] = d), (queue[Math.floor(d / SIZE)] ??= []).push(i);
+  };
+  reach(near(map.road[a * 2], map.road[a * 2 + 1]), 0);
+  for (let q = 0; q < queue.length; q++) for (const i of queue[q] ?? []) {
+    if (Math.floor(best[i] / SIZE) < q) continue;
+    if (i === goal) return best[i];
+    for (const [da, db] of steps) {
+      const j = i + db * dim + da;
+      if (j >= 0 && j < best.length && y[j] > 1.2 && y[j] - y[i] < 2.4) reach(j, best[i] + Math.hypot(da, db) * SIZE);
+    }
+  }
+  return Infinity;
 }

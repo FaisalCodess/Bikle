@@ -1,4 +1,4 @@
-import { DIFFICULTIES, LAYOUT_NAMES, THEME_NAMES, dailySpec, dayDate, layoutOf, mapHash, mapKey, mapName, nextMapIn, themeOf, today, type Difficulty, type MapSpec } from '../gen/spec';
+import { DIFFICULTIES, LAYOUT_NAMES, THEME_NAMES, dailySpec, dayDate, layoutOf, mapHash, mapKey, mapName, nextMapIn, themeOf, today, wayName, type Difficulty, type MapSpec } from '../gen/spec';
 import { HALF } from '../gen/map';
 import { ACTIONS, ACTION_NAMES, defaultBindings, keyName, padIcon, refuseKey, stickIcon, type Action } from '../input/bindings';
 import { GAME } from '../name';
@@ -50,6 +50,8 @@ interface Spot { x: number; z: number }
 export type Page = 'home' | 'pause' | 'settings' | 'board' | 'garage' | 'boxes';
 
 const title = (s: string): string => s[0].toUpperCase() + s.slice(1);
+/** The new map is the same moment for everyone, so say when that is here. */
+const sameMoment = (): string => `Everyone in the world gets it at the same moment: ${new Date(Date.now() + nextMapIn()).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} your time`;
 const dateText = (day: number): string => dayDate(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** The same rules as the server, so what you type is what others see. */
@@ -160,7 +162,7 @@ export class Menu {
         <div class="seg" role="group" aria-label="Difficulty">${DIFFICULTIES.map((d) => `<button data-d="${d}" aria-pressed="${d === spec.difficulty}">${title(d)}</button>`).join('')}</div>`}
         <div class="picture${ready ? '' : ' busy'}">
           <canvas class="pic" width="640" height="640" role="img" aria-label="The map from above"></canvas>
-          ${daily ? `<b class="badge">#${spec.day}</b><span class="pill">${old ? dateText(spec.day!) : '<span>New map in </span><b data-clock title="Time until the next map"></b>'}</span>` : ''}
+          ${daily ? `<b class="badge">#${spec.day}</b><span class="pill">${old ? dateText(spec.day!) : '<span>New map in </span><b data-clock title="' + sameMoment() + '"></b>'}</span>` : ''}
           <div class="plaque"><h2>${mapName(spec.seed)}</h2><i class="lv ${spec.difficulty}">${title(spec.difficulty)}</i><button class="share" data-a="share" aria-label="Copy a link to this map" title="Copy a link to this map">${ICONS.link}<span></span></button></div>
         </div>
         ${this.failed ? `<p class="note" role="alert">${this.failed}</p>` : ''}
@@ -220,7 +222,7 @@ export class Menu {
     const c = this.hooks.current();
     const rival = this.hooks.rival();
     return `<dl><div><dt>Your best</dt><dd>${r ? timeText(r.times[0]) : 'None yet'}</dd></div>
-      <div><dt>By road</dt><dd>${c ? timeText(c.roadTicks) : '…'}</dd></div>
+      <div><dt>${wayName(this.spec)}</dt><dd>${c ? timeText(c.roadTicks) : '…'}</dd></div>
       ${rival ? `<div><dt>Racing</dt><dd>${esc(rival)}</dd></div>` : ''}</dl>`;
   }
 

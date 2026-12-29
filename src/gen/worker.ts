@@ -20,7 +20,7 @@ self.onmessage = async ({ data: { id, spec, pictureOnly } }: MessageEvent<Ask>):
       return reply({ id, picture }, [picture.buffer]);
     }
     const built = build(map);
-    const move: Transferable[] = [map.heights.buffer, map.surface.buffer, map.road.buffer, map.roadY.buffer, map.edge.buffer, map.paved.buffer, built.preview.buffer, built.depth.buffer, built.paint.buffer];
+    const move: Transferable[] = [map.heights.buffer, map.surface.buffer, map.road.buffer, map.roadY.buffer, map.edge.buffer, map.paved.buffer, map.roof!.top.buffer, map.roof!.cell.buffer, map.roof!.mouths.buffer, built.roof.pos.buffer, built.roof.nor.buffer, built.preview.buffer, built.depth.buffer, built.paint.buffer];
     for (const c of built.chunks) for (const l of c.levels) move.push(l.pos.buffer, l.nor.buffer);
     reply({ id, map, built, roadTicks }, move);
   } catch (e) {

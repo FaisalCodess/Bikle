@@ -45,7 +45,7 @@ export function noiseTexture(): THREE.DataTexture {
  * The land. Colours are worked out for every pixel from smooth maps, so roads, shores and
  * cliffs have clean edges however coarse the ground underneath is.
  */
-export function groundMaterial(map: MapData, paint: Uint8Array): THREE.MeshLambertMaterial {
+export function groundMaterial(map: MapData, paint: Uint8Array, roof = false): THREE.MeshLambertMaterial {
   const look: Look = LOOKS[map.theme];
   const tex = new THREE.DataTexture(paint as Uint8Array<ArrayBuffer>, CELLS + 1, CELLS + 1);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
@@ -78,9 +78,16 @@ export function groundMaterial(map: MapData, paint: Uint8Array): THREE.MeshLambe
         uniform vec3 uGrass[4], uDirt[3], uRock[3], uSand[2], uStone;
         uniform float uHalf;
         float cliffness;
+        vec3 chisel;
+        vec3 hash3(vec3 p) {
+          p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+          p += dot(p, p.yxz + 33.33);
+          return fract((p.xxy + p.yxx) * p.zyx);
+        }
         vec3 groundColour() {
           vec2 p = vPlace.xz;
           vec4 m = texture2D(tPaint, ((p + ${HALF.toFixed(1)}) / ${CELL.toFixed(1)} + 0.5) / ${(CELLS + 1).toFixed(1)});
+          ${roof ? '// Over a cave: none of what is painted here is up on the hill\nm = vec4(1.0, 0.0, 0.0, 0.502);' : ''}
           float broad = texture2D(tNoise, p / 420.0).r;
           float mid = texture2D(tNoise, p / 96.0 + 0.31).r;
           vec2 fine = texture2D(tNoise, p / 23.0).rg;
@@ -97,13 +104,37 @@ export function groundMaterial(map: MapData, paint: Uint8Array): THREE.MeshLambe
           float shore = smoothstep(0.34, 0.5, m.g + (fine.x - 0.5) * 0.22);
           c = mix(c, mix(uSand[0], uSand[1], fine.y) * (1.0 - 0.28 * smoothstep(0.86, 0.98, m.g)), shore);
 
-          // Bare rock where it is steep, in bands
-          cliffness = smoothstep(0.83, 0.72, n.y + (mid - 0.5) * 0.16);
-          float band = vPlace.y * 0.34 + (mid - 0.5) * 2.4;
-          float b = fract(band);
-          vec3 rock = mix(uRock[2], uRock[0], smoothstep(0.08, 0.2, b));
-          rock = mix(rock, uRock[1], smoothstep(0.52, 0.66, b) * smoothstep(1.0, 0.9, b));
-          c = mix(c, rock * (0.9 + fine.y * 0.2), cliffness);
+          // Bare rock where it is steep: big broken slabs, each with its own face and shade
+          cliffness = smoothstep(0.84, 0.74, n.y + (mid - 0.5) * 0.12);
+          chisel = vec3(0.0);
+          float far = smoothstep(0.35, 1.8, length(fwidth(vPlace)));
+          if (cliffness > 0.004) {
+            // Leaning a little, so no edge runs level or straight up
+            vec3 q = vPlace + (vec3(mid, broad, fine.x) - 0.5) * vec3(9.0, 6.0, 9.0);
+            q = vec3(q.x + q.y * 0.32, q.y - q.x * 0.21 + q.z * 0.17, q.z - q.y * 0.26) / vec3(6.2, 11.5, 6.2);
+            vec3 base = floor(q - 0.5);
+            float d1 = 9.0, d2 = 9.0;
+            vec3 id = vec3(0.0);
+            for (int i = 0; i < 8; i++) {
+              vec3 g = base + vec3(float(i & 1), float((i >> 1) & 1), float(i >> 2));
+              vec3 r = hash3(g);
+              vec3 o = abs(g + 0.12 + r * 0.76 - q);
+              // Straight edges and sharp corners, the way rock splits
+              float d = max(o.x + o.z * 0.7, o.y) + min(o.x, o.z) * 0.3;
+              if (d < d1) { d2 = d1; d1 = d; id = r; } else if (d < d2) d2 = d;
+            }
+            float gap = d2 - d1;
+            chisel = (id.yzx - 0.5) * vec3(1.0, 0.9, 1.0) * (1.0 - far * 0.6);
+            vec3 rock = id.x < 0.5 ? mix(uRock[2], uRock[0], id.x * 2.0) : mix(uRock[0], uRock[1], id.x * 2.0 - 1.0);
+            rock *= 0.92 + fine.y * 0.16;
+            // Worn pale along the edges
+            rock *= 1.0 + 0.1 * smoothstep(0.16, 0.0, gap) * (1.0 - far);
+            // Thin upright cracks run through the bigger faces
+            rock *= 0.94 + 0.12 * step(0.5, fract(q.x * 1.7 + q.z * 1.3 + id.z * 5.0 + fine.x * 0.3));
+            // Green in whatever faces up
+            rock = mix(rock, mix(uGrass[0], uGrass[1], fine.x) * 0.92, smoothstep(0.52, 0.72, n.y + id.z * 0.22 + (fine.x - 0.5) * 0.3) * 0.62);
+            c = mix(c, rock, cliffness);
+          }
 
           // The road: packed dirt, two worn ruts, a crumbling edge
           float e = m.r * 15.9375 - 8.0;
@@ -130,7 +161,7 @@ export function groundMaterial(map: MapData, paint: Uint8Array): THREE.MeshLambe
             float tone = fract(sin(dot(floor(q), vec2(12.9, 78.2))) * 437.5);
             dirt = mix(dirt, mix(uDirt[0] * 0.8, uStone * (0.88 + tone * 0.26), stone), smoothstep(0.25, 0.6, town));
           }
-          c = mix(c, dirt, road * (1.0 - cliffness * 0.6));
+          c = mix(c, dirt, road * (1.0 - cliffness * 0.94));
 
           // Hollows are darker, crowns are lighter
           c *= clamp(1.0 + (m.a - 0.502) * 1.25, 0.72, 1.13);
@@ -142,10 +173,10 @@ export function groundMaterial(map: MapData, paint: Uint8Array): THREE.MeshLambe
       .replace(
         '#include <normal_fragment_begin>',
         `vec3 facet = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-        vec3 normal = normalize(mix(normalize(vNormal), facet, 0.16 + 0.74 * cliffness));
+        vec3 normal = normalize(mix(normalize(vNormal), facet, 0.16 + 0.5 * cliffness) + (viewMatrix * vec4(chisel, 0.0)).xyz * 0.75 * cliffness);
         vec3 nonPerturbedNormal = normal;`,
       );
   };
-  mat.customProgramCacheKey = () => 'ground';
+  mat.customProgramCacheKey = () => (roof ? 'roof' : 'ground');
   return mat;
 }

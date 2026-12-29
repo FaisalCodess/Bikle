@@ -18,6 +18,10 @@ export class Mesher {
   private shade = 0.05;
   private seed = 1;
 
+  /** Numbers written so far, three to a corner. */
+  get size(): number {
+    return this.n;
+  }
   get empty(): boolean {
     return this.n === 0;
   }

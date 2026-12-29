@@ -1,8 +1,9 @@
 import type { Prop } from '../gen/kit';
 import type { Look } from '../gen/looks';
-import type { MapData } from '../gen/map';
+import { CELL, CELLS, HALF, MOUTH, type MapData } from '../gen/map';
 import { noise2 } from '../sim/rng';
 import type { Mesher } from './mesher';
+import { drawSet } from './setMesh';
 
 const BONE = '#fff3dc';
 const INK = '#2c2433';
@@ -354,71 +355,97 @@ export function drawProp(p: Prop, look: Look, map: MapData, m: Mesher, lit: Mesh
       cave(p, look, map, m, lit);
       break;
     default:
+      drawSet(p, look, map, m, lit, ground);
       break;
   }
 }
 
-/** A rock tunnel over the road: an inner vault, an outer shell, and boulders round both mouths. */
+/** A cave: a rough vault over the road, and at both ends a face of rock with an arch in it. The hill on top is ground. */
 function cave(p: Prop, look: Look, map: MapData, m: Mesher, lit: Mesher): void {
   const [from, to] = p.span!;
-  const { road, roadY } = map;
-  const half = map.roadHalf;
+  const { road, roadY, roadHalf: half } = p.way ?? map;
   m.world();
   lit.world();
   const SEG = 9;
-  const ring = (i: number, outer: boolean): number[][] => {
+  /** A cross-section `f` metres past road point i: where it is, which way is right, which way is on. */
+  const frame = (i: number, f = 0): { x: number; y: number; z: number; rx: number; rz: number; seed: number } => {
     const k = Math.max(1, Math.min(road.length / 2 - 2, i));
     const dx = road[k * 2 + 2] - road[k * 2 - 2];
     const dz = road[k * 2 + 3] - road[k * 2 - 1];
     const l = Math.hypot(dx, dz);
+    return { x: road[k * 2] + (dx / l) * f, y: roadY[k], z: road[k * 2 + 1] + (dz / l) * f, rx: dz / l, rz: -dx / l, seed: i + f * 0.2 };
+  };
+  type Frame = ReturnType<typeof frame>;
+  const spot = (c: Frame, lat: number, y: number): number[] => [c.x + c.rx * lat, y, c.z + c.rz * lat];
+  const ring = (c: Frame): number[][] => {
     const out: number[][] = [];
     for (let s = 0; s <= SEG; s++) {
       const a = (s / SEG) * Math.PI;
-      const rough = noise2(i * 0.83 + (outer ? 50 : 0), s * 1.31, 21) - 0.5;
-      const wide = outer ? half + 9.5 + rough * 3.5 : half + 3.3 + rough * 1.3;
-      const tall = outer ? 14.8 + rough * 3 : 9.1 + rough * 1.2;
-      const lat = Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.7) * wide;
-      const y = Math.pow(Math.sin(a), 0.62) * tall - (s === 0 || s === SEG ? 2.5 : 0);
-      out.push([road[k * 2] + (dz / l) * lat, roadY[k] + y, road[k * 2 + 1] - (dx / l) * lat]);
+      const rough = noise2(c.seed * 0.83, s * 1.31, 21) - 0.5;
+      const lat = Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.7) * (half + 3.3 + rough * 1.3);
+      out.push([...spot(c, lat, c.y + Math.pow(Math.sin(a), 0.62) * (9.1 + rough * 1.2) - (s === 0 || s === SEG ? 2.5 : 0)), lat]);
     }
     return out;
   };
-  let inner = ring(from, false);
-  let shell = ring(from, true);
-  const face = (a: number[][], b: number[][], flip: boolean): void => {
-    m.paint(look.rock[2], 0.1);
-    for (let s = 0; s < SEG; s++) flip ? m.quad(a[s + 1], b[s + 1], b[s], a[s]) : m.quad(a[s], b[s], b[s + 1], a[s + 1]);
-  };
-  face(inner, shell, false);
-  for (let i = from + 1; i <= to; i++) {
-    const a = ring(i, false);
-    const b = ring(i, true);
-    for (let s = 0; s < SEG; s++) {
-      m.paint(look.rock[2], 0.12).quad(inner[s], inner[s + 1], a[s + 1], a[s]);
-      m.paint(s > 2 && s < 6 ? look.grass[0] : look.rock[s % 2], 0.09).quad(shell[s + 1], shell[s], b[s], b[s + 1]);
-    }
-    if ((i - from) % 3 === 1) {
+  const frames = [frame(from, -MOUTH), ...Array.from({ length: to - from + 1 }, (_, i) => frame(from + i)), frame(to, MOUTH)];
+  let inner = ring(frames[0]);
+  frames.forEach((c, i) => {
+    if (i === 0) return;
+    const a = ring(c);
+    for (let s = 0; s < SEG; s++) m.paint(look.rock[2], 0.12).quad(a[s], a[s + 1], inner[s + 1], inner[s]);
+    if (i % 3 === 2 && i < frames.length - 1) {
       // Lanterns, so you can see the way
       for (const s of [1, SEG - 1]) {
-        const q = a[s];
-        const mid = [road[i * 2], q[1], road[i * 2 + 1]];
-        const k = 0.86;
-        const [x, y, z] = [mid[0] + (q[0] - mid[0]) * k, roadY[i] + 4.4, mid[2] + (q[2] - mid[2]) * k];
+        const [x, y, z] = spot(c, a[s][3] * 0.86, c.y + 4.4);
         m.paint('#3a2f38').box(x, y + 0.4, z, 0.5, 0.12, 0.5);
         lit.paint('#ffd27a', 0.04).box(x, y, z, 0.38, 0.6, 0.38);
       }
     }
     inner = a;
-    shell = b;
-  }
-  face(inner, shell, true);
-  for (const i of [from, to]) {
-    const o = ring(i, true);
-    for (let s = 0; s <= SEG; s++) {
-      const [x, y, z] = o[s];
-      const size = 1.5 + noise2(s * 2.2, i, 5) * 1.5;
-      const k = 0.86;
-      m.paint(look.rock[s % 3], 0.1).rock(road[i * 2] + (x - road[i * 2]) * k, Math.max(y * 1, roadY[i] - 0.5) + 0.2, road[i * 2 + 1] + (z - road[i * 2 + 1]) * k, size, size, size, s, s * 3 + i, 0.3);
+  });
+
+  const { top } = map.roof!;
+  /** The hill above a point, read just inside the mouth. */
+  const hill = (x: number, z: number, y: number): number => {
+    const [gx, gz] = [(x + HALF) / CELL, (z + HALF) / CELL];
+    const [i, j] = [Math.floor(gx), Math.floor(gz)];
+    const [fx, fz, k] = [gx - i, gz - j, j * (CELLS + 1) + i];
+    const [a, b, c, d] = [top[k], top[k + 1], top[k + CELLS + 1], top[k + CELLS + 2]];
+    const h = fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+    return h > y ? h : y;
+  };
+  for (const [c, way] of [[frames[0], 1], [frames[frames.length - 1], -1]] as const) {
+    const arch = ring(c);
+    // Left foot, over the arch, right foot; then straight up to the grass
+    const low: number[][] = [spot(c, half + 7, c.y - 3), spot(c, arch[0][3], c.y - 3), ...arch, spot(c, arch[SEG][3], c.y - 3), spot(c, -half - 7, c.y - 3)];
+    // Broken rock: pushed out here and there, but true to the arch below and the grass above
+    const [ox, oz] = [c.rz * way, -c.rx * way];
+    const column = (v: number[]): number[][] => {
+      const high = Math.max(v[1] + 0.02, hill(v[0], v[2], v[1]) + 0.04);
+      return [0, 1, 2, 3, 4].map((r) => {
+        const y = v[1] + ((high - v[1]) * r) / 4;
+        const k = r === 0 || r === 4 ? 0 : noise2(v[0] * 0.45 + v[2] * 0.45, y * 0.4 + c.seed, 9) * Math.min(1.7, (high - v[1]) * 0.3);
+        return [v[0] + ox * k, y, v[2] + oz * k];
+      });
+    };
+    for (let s = 0; s + 1 < low.length; s++) for (let q = 0; q < 2; q++) {
+      const at = (t: number): number[] => [0, 1, 2].map((e) => low[s][e] + (low[s + 1][e] - low[s][e]) * t);
+      const [a, b] = [column(at(q / 2)), column(at((q + 1) / 2))];
+      m.paint(look.rock[2], 0.05);
+      for (let r = 0; r < 4; r++) way > 0 ? m.quad(b[r], b[r + 1], a[r + 1], a[r]) : m.quad(a[r], a[r + 1], b[r + 1], b[r]);
+    }
+    // Boulders half sunk into the edge of the hill, and piled up at both feet
+    for (let s = 0; s < 9; s++) {
+      const lat = (s / 4 - 1) * (half + 6.5) + (noise2(s * 3.1, c.seed, 6) - 0.5) * 1.6;
+      const size = 1.1 + noise2(s * 2.2, c.seed, 5) * 1.5;
+      const [x, , z] = spot(c, lat, 0);
+      // Under a cliff there is no edge for them to lie on
+      if (hill(x, z, c.y + 9.5) > c.y + 15.5) continue;
+      m.paint(look.rock[s % 3], 0.1).rock(x, hill(x, z, c.y + 9.5) - size * 0.25, z, size * 1.25, size * 0.8, size, s * 1.7, s * 3 + from, 0.4);
+    }
+    for (const side of [-1, 1]) for (const [out, up, size] of [[5.4, 0.5, 2.5], [6.4, 3.4, 2.6], [8.6, 1, 2.9]]) {
+      const [x, y, z] = spot(c, side * (half + out), c.y + up);
+      m.paint(look.rock[(from + Math.round(up)) % 3], 0.1).rock(x, y, z, size, size * 1.1, size, from + up, from * 7 + out * side, 0.4);
     }
   }
 }

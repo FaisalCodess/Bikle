@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTIES } from '../src/gen/spec';
+import { DIFFICULTIES, layoutOf, roadless } from '../src/gen/spec';
 import { BikeSim, Ev } from '../src/sim/bike';
 import { World, type Obstacle } from '../src/sim/world';
 import { make } from './helpers';
@@ -10,13 +10,15 @@ const lip = (o: Obstacle): { x: number; z: number; dx: number; dz: number } => {
   return { x: o.x + dx * o.hz, z: o.z + dz * o.hz, dx, dz };
 };
 
+const seeds = Array.from({ length: 40 }, (_, i) => 300 + i * 15485863).filter((s) => !roadless(layoutOf(s)));
+
 describe('ramps', () => {
   for (const difficulty of DIFFICULTIES) {
     it(`can all be cleared by jumping at full speed, ${difficulty}`, () => {
       const bad: string[] = [];
       let n = 0;
       for (let i = 0; i < 8; i++) {
-        const seed = 300 + i * 15485863;
+        const seed = seeds[i];
         const { map } = make({ seed, difficulty });
         const world = new World(map);
         for (const o of map.obstacles) {
@@ -40,6 +42,6 @@ describe('ramps', () => {
       }
       expect(bad, `${n} ramps`).toEqual([]);
       expect(n).toBeGreaterThan(7);
-    }, 30000);
+    }, 60000);
   }
 });

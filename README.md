@@ -1,11 +1,11 @@
 # Bikle
 
-A daily dirt bike time trial for the browser. One new island a day, the same for everyone: follow the road, or cut across rivers and cliffs to beat it. A crash or a swim ends the run. TypeScript, Vite, Three.js, Rapier.
+A daily dirt bike time trial for the browser. One new island a day, the same for everyone: follow the road, or find the quicker way that nothing points at. Some islands have no road at all. A crash or a swim ends the run. TypeScript, Vite, Three.js, Rapier.
 
 ```
 npm install
 npm run dev        # http://localhost:5178, leaderboard included
-npm test           # rides dozens of maps with robots, about 15 seconds
+npm test           # rides dozens of maps with robots, a minute or two
 npm run build      # type check, game in dist/, server in dist-server/
 npm start          # the finished game and its leaderboard on http://localhost:8080
 ```
@@ -14,16 +14,29 @@ npm start          # the finished game and its leaderboard on http://localhost:8
 
 - `src/sim/` – the game rules. No graphics, no browser APIs, fixed 120 ticks a second, deterministic: the same inputs always give the same run. Never use `Math.random`, `Math.sin` or the clock here.
 - `src/sim/tuning.ts` – every number that shapes how the bike rides.
-- `src/gen/` – maps from seeds. `spec.ts` (days, seeds, links, themes), `map.ts` (the land), `road.ts`, `rules.ts` (what each layout and difficulty is like), `furnish.ts` (buildings, bridges, caves, rocks, trees), `looks.ts` (colours and skies), `find.ts` (first version of a map the robot can ride), `build.ts` (meshes and the map picture), `worker.ts` (runs it all in the background). The same determinism rules apply to everything that shapes the map.
-- `src/sim/pilot.ts` – the robot that rides every map to the goal before you may play it. Its time is the "By road" time.
+- `src/gen/` – maps from seeds. `spec.ts` (days, seeds, links, themes), `map.ts` (the land and its coast), `road.ts` (eight shapes of road), `cuts.ts` (hidden shortcuts), `ends.ts` (where a race starts and finishes), `hops.ts` (the islands without a road), `rules.ts` (what each layout and difficulty is like), `furnish.ts` (buildings, bridges, caves, rocks, trees), `sets.ts` (big sights, a different handful on every island), `looks.ts` (colours and skies), `find.ts` (first version of a map the robot can ride), `build.ts` (meshes and the map picture), `worker.ts` (runs it all in the background). A cave is a cutting through a hill with the hill itself (`roof`) put back on top, so you can ride over it. The same determinism rules apply to everything that shapes the map; that includes never sorting with a random comparator, which every browser does differently.
+- `src/sim/pilot.ts` – the robot that rides every map to the goal before you may play it. Its time is the "By road" time, or "Long way" where there is no road. It also rides the shortcuts and jumps every ramp: a map with a road needs two shortcuts that beat it (one, if that takes too many tries), and ramps it can't clear are taken away.
+- `src/render/backdrop.ts` – the islands and mountains on the horizon. Only drawn, never ridden on. `setMesh.ts` draws what `sets.ts` places. `afloat.ts` has the ships, and the plants and animals in the lakes and shallows; none of it can be bumped into, so it is free to change.
 - `src/render/`, `src/audio/`, `src/input/`, `src/ui/` – what you see, hear, press and click.
 - `src/store.ts`, `src/ghost.ts` – your best times and ghosts, kept in this browser.
 - `src/items.ts` – every item, its rarity, the boxes and their odds. Add an item here and it appears in the garage and the boxes. `src/wallet.ts` – bolts and what you own, kept in this browser.
 - `src/replay.ts`, `src/online.ts`, `server/` – the leaderboard.
 
+## Shortcuts
+
+A shortcut is never shown: no dirt, no signs, no ramp, no gate, nothing on the map picture. It has to look like part of the island: a few islets in a bay, rock stacks in a gorge, a fallen tree, a broken bridge, a gully, a cave. The player reads the land and takes the risk. Islets must never lie in a row like a road cut to pieces: they are uneven, off to one side, and strewn among many others. Keep it that way when adding a kind to `cuts.ts`; `tests/map.test.ts` checks it.
+
+## Starts and finishes
+
+`STARTS` and `GOALS` in `spec.ts` list them, and `ends.ts` builds them: `planEnds` shapes the road and the land, `dressEnds` puts the buildings there. A map asks for its seed's first choice and falls back to another one if that can't be built or ridden. A goal in the air only counts at its own height, not underneath it.
+
+## How days differ
+
+A new map comes at 23:00 Central European time, everywhere at the same moment (22:00 UTC in winter, 21:00 UTC in summer). The menu counts down to it. `dailySpec` in `spec.ts` never repeats a land shape within 9 days, a theme within 5, a road shape within 4, a finish within 5, a start within 4 or a sky two days running. Days follow from the ones before them, so changing this rule changes every day.
+
 ## Changing the generator
 
-Any change that alters existing maps makes old times and ghosts meaningless. Once the game is public, raise `GEN_VERSION` in `src/gen/spec.ts` for such a change, and keep the old generator for older days.
+Any change that alters existing maps makes old times and ghosts meaningless. Raise `GEN_VERSION` in `src/gen/spec.ts` for such a change (now 5): times from other versions stay stored but are no longer shown. Once the game is public, also keep the old generator for older days.
 
 ## Links
 

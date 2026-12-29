@@ -141,7 +141,7 @@ export class BikeSim {
     const { spawn } = this.world.data;
     this.world.reset();
     this.s.copy(new BikeState());
-    this.place(spawn.x, spawn.z, spawn.heading);
+    this.place(spawn.x, spawn.z, spawn.heading, spawn.y);
     this.clock = 0;
     this.running = this.finished = this.drowned = this.wrecked = false;
     this.evCount = 0;
@@ -150,13 +150,13 @@ export class BikeSim {
     this.takeoffPitch = this.s.pitch;
   }
 
-  private place(x: number, z: number, heading: number): void {
+  private place(x: number, z: number, heading: number, y = 1e4): void {
     const s = this.s;
     s.x = x;
     s.z = z;
     s.heading = heading;
     this.world.gather(x, z, 3);
-    s.y = this.world.groundHeight(x, z, 1e4);
+    s.y = this.world.groundHeight(x, z, y + 1);
     s.vx = s.vy = s.vz = s.speed = s.yawVel = s.spin = s.slope = s.pitch = 0;
     s.grounded = 1;
     s.airTime = s.crash = s.sliding = s.drift = s.flips = 0;
@@ -346,11 +346,12 @@ export class BikeSim {
 
     // Ground too steep to climb acts as a wall.
     const ahead = s.speed >= 0 ? 0.7 : -0.7;
-    const here = world.terrainHeight(nx, nz);
-    const front = world.terrainHeight(nx + fx * ahead, nz + fz * ahead);
+    const up = s.y + 1.2;
+    const here = world.landHeight(nx, nz, up);
+    const front = world.landHeight(nx + fx * ahead, nz + fz * ahead, up);
     if (front - here > 0.7 * 1.5 && front > s.y + 0.7) {
-      let gx = world.terrainHeight(nx + 0.7, nz) - world.terrainHeight(nx - 0.7, nz);
-      let gz = world.terrainHeight(nx, nz + 0.7) - world.terrainHeight(nx, nz - 0.7);
+      let gx = world.landHeight(nx + 0.7, nz, up) - world.landHeight(nx - 0.7, nz, up);
+      let gz = world.landHeight(nx, nz + 0.7, up) - world.landHeight(nx, nz - 0.7, up);
       const len = Math.sqrt(gx * gx + gz * gz);
       if (len > 0.001) {
         gx /= len;
@@ -540,6 +541,7 @@ export class BikeSim {
     const g = this.world.data.goal;
     if (!g) return;
     const s = this.s;
+    if (g.y !== undefined && s.y < g.y - 3) return;
     const gx = dsin(g.heading ?? 0);
     const gz = dcos(g.heading ?? 0);
     const along = (s.x - g.x) * gx + (s.z - g.z) * gz;
