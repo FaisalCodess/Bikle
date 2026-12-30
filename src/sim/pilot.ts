@@ -15,7 +15,7 @@ export interface Way { road: Float32Array; gaps: MapData['gaps']; narrow?: [numb
 export class Pilot {
   private readonly limit: Float32Array;
   private at = 6;
-  readonly input: SimInput = { steer: 0, throttle: 0, brake: 0, boost: false, drift: false, jump: false };
+  readonly input: SimInput = { steer: 0, throttle: 0, brake: 0, boost: false, drift: false, jump: false, flip: 0 };
 
   constructor(private readonly map: Way) {
     const n = map.road.length / 2;
@@ -96,7 +96,7 @@ export function clearsRamp(world: World, o: Obstacle, speed: number): boolean {
   const s = sim.s;
   const [x, z] = [lx - dx * 32, lz - dz * 32];
   Object.assign(s, { x, z, y: world.terrainHeight(x, z), heading: o.yaw, speed, vx: speed * dx, vz: speed * dz });
-  const input: SimInput = { steer: 0, throttle: 1, brake: 0, boost: false, drift: false, jump: false };
+  const input: SimInput = { steer: 0, throttle: 1, brake: 0, boost: false, drift: false, jump: false, flip: 0 };
   let fine = false;
   let landed = Infinity;
   for (let k = 0; k < 800 && !fine; k++) {

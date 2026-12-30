@@ -31,7 +31,7 @@ describe('ramps', () => {
           Object.assign(s, { x: start.x, z: start.z, y: world.terrainHeight(start.x, start.z), heading: o.yaw, speed: 34, vx: 34 * k.dx, vz: 34 * k.dz });
           for (let t = 0; t < 700; t++) {
             const a = (s.x - k.x) * k.dx + (s.z - k.z) * k.dz;
-            sim.step({ steer: 0, throttle: 1, brake: 0, boost: false, drift: false, jump: a > -2.5 && a < 0 });
+            sim.step({ steer: 0, throttle: 1, brake: 0, boost: false, drift: false, jump: a > -2.5 && a < 0, flip: 0 });
             let dead = false;
             for (let e = 0; e < sim.evCount; e++) if (sim.evType[e] === Ev.Drown || sim.evType[e] === Ev.Crash) dead = true;
             if (dead) bad.push(`${seed} at ${a.toFixed(0)} m`);

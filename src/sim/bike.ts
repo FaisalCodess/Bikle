@@ -162,7 +162,7 @@ export class BikeSim {
     s.airTime = s.crash = s.sliding = s.drift = s.flips = 0;
   }
 
-  private readonly after: SimInput = { steer: 0, throttle: 0, brake: 1, boost: false, drift: false, jump: false };
+  private readonly after: SimInput = { steer: 0, throttle: 0, brake: 1, boost: false, drift: false, jump: false, flip: 0 };
 
   private emit(type: Ev, value: number, index = -1): void {
     if (this.evCount >= MAX_EVENTS) return;
@@ -315,13 +315,13 @@ export class BikeSim {
     this.takeoffPitch = s.pitch;
   }
 
-  /** Press again in the air and hold to spin. Let go and the bike finishes the turn or settles back, whichever is nearer. */
+  /** Press again in the air and hold to spin, or use the stick. Let go and the bike finishes the turn or settles back, whichever is nearer. */
   private flip(input: SimInput): void {
     const s = this.s;
     const T = TUNING;
     const back = input.jump && !this.used ? 1 : 0;
     const front = input.brake > 0.3 ? 1 : 0;
-    const dir = back - front;
+    const dir = clamp(back - front + input.flip, -1, 1);
     if (dir !== 0) {
       s.spin = clamp(s.spin + dir * T.spinAccel * DT, -T.spinMax, T.spinMax);
     } else {

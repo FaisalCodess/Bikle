@@ -1,12 +1,19 @@
 import type { SimInput } from '../sim/input';
 import { clamp } from '../sim/dmath';
 import type { Settings } from '../settings';
+import { FlipStick } from './flipStick';
 import { ACTIONS, type Action, padStyle, type PadStyle } from './bindings';
 
 export type MenuMove = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back';
 const MENU_BUTTONS: [number, MenuMove][] = [[0, 'ok'], [1, 'back'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
 
 export type Device = 'keyboard' | 'pad' | 'touch';
+
+// Some setups send a key along with a controller button, and a controller can drop out for a moment.
+// Neither means you moved to the keyboard, so the game waits a little before it believes so. Milliseconds.
+const PAD_QUIET = 400; // no controller use for this long before a key press counts as moving to the keyboard
+const KEY_WAIT = 150; // time for the controller button to show up after its key
+const PAD_GONE = 1500; // how long a lost controller may take to come back
 
 /** Collects keyboard, mouse, controller and touch into one SimInput per tick. */
 export class Input {
@@ -36,9 +43,16 @@ export class Input {
   private jumpTap = false;
   private steerKey = 0;
   private stickX = 0;
+  private stickY = 0;
+  private readonly flips = new FlipStick();
   private triggerBrake = 0;
   private triggerGas = 0;
   private pad: Gamepad | null = null;
+  private padUsed = -Infinity;
+  /** When a key was pressed that may mean the keyboard is in use now, or -1. */
+  private keyAt = -1;
+  /** When the last controller went away, or -1. */
+  private lostAt = -1;
   private readonly rumble = { duration: 0, strongMagnitude: 0, weakMagnitude: 0, startDelay: 0 };
 
   constructor(private readonly settings: Settings, surface: HTMLElement) {
@@ -58,20 +72,63 @@ export class Input {
     addEventListener('blur', () => this.release());
     addEventListener('gamepadconnected', (e) => this.setPad(e.gamepad));
     addEventListener('gamepaddisconnected', () => {
+      // One controller can be listed twice, over its cable and Bluetooth. Losing one leaves the other.
+      const left = navigator.getGamepads().find((p) => p?.connected);
+      if (left) return this.setStyle(left);
       this.padConnected = false;
-      this.pad = null;
-      this.setDevice('keyboard');
+      this.dropPad();
+      this.lostAt = performance.now();
     });
   }
 
   private setPad(p: Gamepad): void {
     this.padConnected = true;
-    this.style = padStyle(p.id);
-    this.setDevice('pad', true);
+    this.lostAt = this.keyAt = -1;
+    this.padUsed = performance.now();
+    this.setStyle(p);
+    this.setDevice('pad');
   }
 
-  setDevice(d: Device, force = false): void {
-    if (this.device === d && !force) return;
+  private setStyle(p: Gamepad): void {
+    const style = padStyle(p.id);
+    if (style === this.style) return;
+    this.style = style;
+    if (this.device === 'pad') this.onDevice();
+  }
+
+  /** Let go of everything the controller was holding. */
+  private dropPad(): void {
+    this.pad = null;
+    for (const a of ACTIONS) this.padHeld[a] = false;
+    this.padAny.fill(false);
+    this.padMuted.fill(false);
+    this.stickX = this.stickY = this.triggerBrake = this.triggerGas = 0;
+    this.menuStick = 0;
+  }
+
+  private usePad(now: number): void {
+    this.padUsed = now;
+    this.setDevice('pad');
+  }
+
+  private useKeys(): void {
+    if (this.device === 'pad' && this.padConnected) this.keyAt = performance.now();
+    else this.setDevice('keyboard');
+  }
+
+  /** Move to the keyboard once it is clear the controller isn't in use. */
+  private settle(now: number): void {
+    if (this.lostAt >= 0 && now - this.lostAt > PAD_GONE) {
+      this.lostAt = -1;
+      if (this.device === 'pad') this.setDevice('keyboard');
+    }
+    if (this.keyAt < 0 || now - this.keyAt < KEY_WAIT) return;
+    if (this.keyAt - this.padUsed > PAD_QUIET) this.setDevice('keyboard');
+    this.keyAt = -1;
+  }
+
+  setDevice(d: Device): void {
+    if (this.device === d) return;
     this.device = d;
     this.onDevice();
   }
@@ -81,7 +138,8 @@ export class Input {
     for (const a of ACTIONS) this.held[a] = this.padHeld[a] = false;
     for (let i = 0; i < 20; i++) this.padMuted[i] = this.padAny[i];
     this.jumpTap = false;
-    this.stickX = this.triggerBrake = this.triggerGas = 0;
+    this.stickX = this.stickY = this.triggerBrake = this.triggerGas = 0;
+    this.flips.reset();
     this.touch.active = this.touch.brake = this.touch.jump = this.touch.boost = this.touch.drift = false;
     this.touch.x = this.touch.y = 0;
   }
@@ -120,7 +178,7 @@ export class Input {
       this.held[a] = this.down.has(slots[0]) || this.down.has(slots[1]);
       if (isDown) this.press(a);
     }
-    if (used && isDown) this.setDevice('keyboard');
+    if (used && isDown && !repeat) this.useKeys();
     return used;
   }
 
@@ -135,23 +193,30 @@ export class Input {
 
   /** Read the controller. Call once per frame. */
   poll(dt: number): void {
-    if (!this.padConnected) return;
+    const time = performance.now();
+    if (this.padConnected) this.readPad(dt, time);
+    this.settle(time);
+  }
+
+  private readPad(dt: number, time: number): void {
     const pads = navigator.getGamepads();
     let p: Gamepad | null = null;
     for (let i = 0; i < pads.length; i++) if (pads[i]?.connected && (!p || pads[i]!.timestamp > p.timestamp)) p = pads[i];
     this.pad = p;
     if (!p) return;
 
+    let used = false;
     for (let i = 0; i < p.buttons.length && i < 20; i++) {
       const v = p.buttons[i].value;
       const now = this.padAny[i] ? v > 0.18 : v > 0.35; // two thresholds so a trigger can be tapped fast
       const fresh = now && !this.padAny[i];
       this.padAny[i] = now;
+      used ||= now;
       if (!now) this.padMuted[i] = false;
       if (fresh) {
         if (this.capture) this.capture(null, i);
         else if (!this.enabled) for (const [b, move] of MENU_BUTTONS) if (b === i) this.onMenu(move);
-        this.setDevice('pad');
+        this.usePad(time);
       }
     }
     for (const a of ACTIONS) {
@@ -162,6 +227,7 @@ export class Input {
     }
     const swap = this.settings.swapSticks ? 2 : 0;
     this.stickX = this.axis(p.axes[swap] ?? 0, 0.14);
+    this.stickY = this.axis(p.axes[swap + 1] ?? 0, 0.14);
     const lx = this.axis(p.axes[2 - swap] ?? 0, 0.14);
     const ly = this.axis(p.axes[3 - swap] ?? 0, 0.14);
     if (!this.enabled) {
@@ -170,7 +236,7 @@ export class Input {
       if (push !== this.menuStick && push !== 0 && !this.capture) this.onMenu(push < 0 ? 'up' : 'down');
       this.menuStick = push;
     }
-    if (this.stickX !== 0 || lx !== 0 || ly !== 0) this.setDevice('pad');
+    if (used || this.stickX !== 0 || this.stickY !== 0 || lx !== 0 || ly !== 0) this.usePad(time);
     const k = 3.4 * this.settings.lookSpeed * dt;
     this.lookX -= lx * Math.abs(lx) * k;
     this.lookY += ly * Math.abs(ly) * k * (this.settings.invertY ? -1 : 1);
@@ -185,8 +251,8 @@ export class Input {
     return a < dead ? 0 : Math.sign(v) * Math.min(1, (a - dead) / (0.95 - dead));
   }
 
-  /** Fill `out` for one simulation tick. */
-  tick(out: SimInput, dt: number): void {
+  /** Fill `out` for one simulation tick. `air` is how long the bike has been off the ground, below zero while it is on it. */
+  tick(out: SimInput, dt: number, air: number): void {
     const h = this.held;
     const p = this.padHeld;
     const digital = (h.right || p.right ? 1 : 0) - (h.left || p.left ? 1 : 0);
@@ -194,7 +260,13 @@ export class Input {
     const rate = digital === 0 || digital * this.steerKey < 0 ? 11 : 6.5;
     this.steerKey += clamp(digital - this.steerKey, -rate * dt, rate * dt);
     const t = this.touch;
-    let steer = this.steerKey + this.stickX * (0.55 + 0.45 * Math.abs(this.stickX));
+    // A tap shorter than one frame still has to count as a hop.
+    out.jump = h.jump || p.jump || t.jump || this.jumpTap;
+    this.jumpTap = false;
+    out.flip = this.flips.read(this.stickX, this.stickY, air, out.jump);
+    // Nobody pulls a stick perfectly straight: a flip shouldn't turn the bike a little as well.
+    const x = out.flip !== 0 && Math.abs(this.stickX) < 0.4 ? 0 : this.stickX;
+    let steer = this.steerKey + x * (0.55 + 0.45 * Math.abs(x));
     if (t.active) steer += t.x * (0.5 + 0.5 * Math.abs(t.x));
     out.steer = clamp(steer, -1, 1);
 
@@ -204,9 +276,6 @@ export class Input {
 
     out.boost = h.boost || p.boost || t.boost;
     out.drift = h.drift || p.drift || t.drift;
-    // A tap shorter than one frame still has to count as a hop.
-    out.jump = h.jump || p.jump || t.jump || this.jumpTap;
-    this.jumpTap = false;
   }
 
   vibrate(strong: number, weak: number, ms: number): void {

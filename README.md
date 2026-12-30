@@ -54,6 +54,10 @@ One small Node 24 server and a SQLite file (`data/bikle.db`) are all it needs. S
 
 Items only change how things look. Bikles (`bolts` in the code) are earned by riding and quests and can't be bought, and the game shows the exact odds from `src/items.ts`. Patterns are drawn by the shader in `src/render/skins.ts`, hats are built in `src/render/hats.ts`. The wallet lives in the browser, so somebody determined can edit their own; it gives no advantage on the leaderboard.
 
+## Flips
+
+In the air: jump again and hold for a backflip, brake for a front flip. On a controller the steering stick does it too: back is a backflip, forward a front flip. `src/input/flipStick.ts` decides what counts as a push, so that steering doesn't flip and flipping doesn't steer.
+
 ## Keys in the menu
 
 `N` new random map, `M` music on or off, `F` full screen, `Esc` back. The logo goes to the main menu from anywhere.

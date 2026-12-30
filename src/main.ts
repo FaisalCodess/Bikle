@@ -114,7 +114,7 @@ async function boot(): Promise<void> {
   // --- Game state ---
   const prev = new BikeState();
   const shown = new BikeState();
-  const tickInput: SimInput = { steer: 0, throttle: 0, brake: 0, boost: false, drift: false, jump: false };
+  const tickInput: SimInput = { steer: 0, throttle: 0, brake: 0, boost: false, drift: false, jump: false, flip: 0 };
   let riding = false;
   let parked = 2.5; // how far the bike is turned towards you in the menu
   let acc = 0;
@@ -736,7 +736,7 @@ async function boot(): Promise<void> {
       while (acc >= DT) {
         acc -= DT;
         prev.copy(sim.s);
-        input.tick(tickInput, DT);
+        input.tick(tickInput, DT, sim.s.grounded ? -1 : sim.s.airTime);
         quantise(tickInput);
         if (!sim.finished) presses.add(tickInput);
         sim.step(tickInput);

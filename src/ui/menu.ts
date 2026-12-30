@@ -670,6 +670,7 @@ export class Menu {
           <button data-p="${a}">${padIcon(s.bindings.pad[a], style)}</button></div>`,
       ).join('')}
       <div class="row"><button class="btn" data-a="reset">Reset controls</button></div>
+      <p class="note calm">On a controller, the steering stick also flips: in the air, pull it back for a backflip or push it forward for a front flip.</p>
       <label class="opt">Swap the controller sticks<input type="checkbox" data-s="swapSticks" ${s.swapSticks ? 'checked' : ''}></label>
       <label class="opt">Vibration<input type="checkbox" data-s="vibration" ${s.vibration ? 'checked' : ''}></label>
       <h3>Camera</h3>
@@ -780,13 +781,15 @@ export class Menu {
     const st = this.input.style;
     const line = (icons: string, text: string): string => `<div>${icons}<span>${text}</span></div>`;
     if (this.input.device === 'pad') {
+      const stick = stickIcon(this.settings.swapSticks ? 'R' : 'L');
       return [
-        line(padIcon(pad.forward, st) + stickIcon('L'), 'Throttle and steer'),
+        line(padIcon(pad.forward, st) + stick, 'Throttle and steer'),
         line(padIcon(pad.jump, st), 'Jump'),
-        line(padIcon(pad.jump, st), 'Again in the air, hold: backflip'),
+        line(`${stick}<b>↓</b>`, 'Pull back in the air: backflip'),
+        line(`${stick}<b>↑</b>`, 'Push forward in the air: front flip'),
         line(padIcon(pad.drift, st), 'Drift: hold while steering'),
         line(padIcon(pad.boost, st), 'Boost, filled by flips'),
-        line(padIcon(pad.back, st), 'Brake, front flip in the air'),
+        line(padIcon(pad.back, st), 'Brake'),
         line(padIcon(pad.restart, st), 'Restart'),
       ].join('');
     }

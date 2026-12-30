@@ -284,6 +284,7 @@ body:has(#sheet:empty) #tools { pointer-events: none; opacity: .5; }
 .bind button { border: 2px solid var(--line); background: #fff; border-radius: 9px; min-height: 36px; padding: 3px 5px; font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bind button:hover { border-color: var(--ink); }
 .bind button.wait { background: var(--gold); border-color: var(--ink); }
+.note.calm { color: var(--soft); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 6px; }
 .note { min-height: 38px; font-size: 14px; font-weight: 600; line-height: 1.4; color: #a1591a; margin: 6px 0; }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 0; font-weight: 600; font-size: 15px; }

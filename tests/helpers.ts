@@ -15,7 +15,7 @@ export function flat(obstacles: Obstacle[] = [], shape?: (x: number, z: number) 
   const data: WorldData = { cells, cellSize: 1.5, heights, surface: new Uint8Array(cells * cells).fill(1), obstacles, water: [], spawn: { x: 0, z: -290, heading: 0 } };
   return new World(data);
 }
-export const idle = (): SimInput => ({ steer: 0, throttle: 0, brake: 0, boost: false, drift: false, jump: false });
+export const idle = (): SimInput => ({ steer: 0, throttle: 0, brake: 0, boost: false, drift: false, jump: false, flip: 0 });
 
 export function ride(sim: BikeSim, seconds: number, input: Partial<SimInput>, onTick?: (sim: BikeSim) => void): void {
   const i = { ...idle(), ...input };

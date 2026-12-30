@@ -60,6 +60,8 @@ export function keyName(code: string): string {
 
 export type PadStyle = 'playstation' | 'xbox';
 export function padStyle(id: string): PadStyle {
+  // A PS4 controller only says "Wireless Controller"; Xbox ones say "Xbox Wireless Controller".
+  if (/xbox|045e/i.test(id)) return 'xbox';
   return /054c|playstation|dualsense|dualshock|wireless controller/i.test(id) ? 'playstation' : 'xbox';
 }
 
@@ -68,7 +70,7 @@ const shape = (inner: string, colour: string): string =>
 const letter = (t: string, colour: string): string =>
   `<svg class="pad-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#241a2a" stroke="#fff3dc" stroke-opacity=".35"/><text x="12" y="16.6" text-anchor="middle" font-size="13" font-weight="800" fill="${colour}" font-family="inherit">${t}</text></svg>`;
 const pill = (t: string): string =>
-  `<svg class="pad-icon wide" viewBox="0 0 34 24" aria-hidden="true"><rect x="1" y="2" width="32" height="20" rx="7" fill="#241a2a" stroke="#fff3dc" stroke-opacity=".35"/><text x="17" y="16.4" text-anchor="middle" font-size="12" font-weight="800" fill="#fff3dc" font-family="inherit">${t}</text></svg>`;
+  `<svg class="pad-icon wide" viewBox="0 0 34 24" aria-hidden="true"><rect x="1" y="2" width="32" height="20" rx="7" fill="#241a2a" stroke="#fff3dc" stroke-opacity=".35"/><text x="17" y="${t.length > 4 ? 15 : 16.4}" text-anchor="middle" font-size="${t.length > 4 ? 7.6 : 12}" font-weight="800" fill="#fff3dc" font-family="inherit">${t}</text></svg>`;
 
 const PS = [
   ['Cross', shape('<path d="M8 8l8 8M16 8l-8 8"/>', '#8fb4ff')],
