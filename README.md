@@ -60,6 +60,14 @@ Items only change how things look. Bikles (`bolts` in the code) are earned by ri
 
 In the air: jump again and hold for a backflip, brake for a front flip. On a controller the steering stick does it too: back is a backflip, forward a front flip. `src/input/flipStick.ts` decides what counts as a push, so that steering doesn't flip and flipping doesn't steer.
 
+## Pausing
+
+The pause card is only a menu. The ride and its clock go on under it with nobody on the controls, so nobody can stop the clock to think. Time spent in another tab is made up for on the way back. `F` and `F11` don't pause.
+
+## Cameras
+
+Two, switched while riding with `V`, L1 or the Camera button on a phone, or picked in the settings (Square in a replay). Chase stays right behind the bike: the mouse and the right stick don't move it. Free is turned by them, keeps the angle you gave it, and comes closer when a wall or a hill is in the way (`src/render/sight.ts`). `C` or a press on the right stick puts the free one behind the bike. Every run starts with the camera behind the bike.
+
 ## Controllers
 
 L1 and R1 turn to the next tab in the menu, the garage and the boxes, and Square goes from the boxes to the garage. In the garage the right stick turns the bike. The menu marks the button the controller is on by itself (`mark` in `src/ui/menu.ts`), because browsers show no focus until the page has been clicked. With a worn cable or a weak USB port the rumble motors can knock a controller off USB for a second. The game notices when that happens right after a rumble, turns vibration off and says so; the player can turn it on again in the settings.

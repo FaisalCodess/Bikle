@@ -1,3 +1,4 @@
+import type { CameraMode } from './render/camera';
 import { ACTIONS, defaultBindings, type Bindings } from './input/bindings';
 
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
@@ -7,6 +8,7 @@ export const PAINT: Readonly<Paint> = { bike: '#ffc224', trim: '#ff6a2b', kit: '
 
 export interface Settings {
   bindings: Bindings;
+  camera: CameraMode;
   lookSpeed: number;
   invertY: boolean;
   swapSticks: boolean;
@@ -33,7 +35,7 @@ export interface Settings {
 const KEY = 'bikle.settings.v1';
 
 export function defaults(): Settings {
-  return { bindings: defaultBindings(), lookSpeed: 1, invertY: false, swapSticks: false, vibration: true, volume: 0.7, quality: 'auto', shake: true, ghost: true, paint: { ...PAINT }, name: '', motionBlur: true, minimap: true, engine: 0.7, music: 0.7, musicOn: true, effects: 1 };
+  return { bindings: defaultBindings(), camera: 'chase', lookSpeed: 1, invertY: false, swapSticks: false, vibration: true, volume: 0.7, quality: 'auto', shake: true, ghost: true, paint: { ...PAINT }, name: '', motionBlur: true, minimap: true, engine: 0.7, music: 0.7, musicOn: true, effects: 1 };
 }
 
 export function loadSettings(): Settings {
@@ -46,6 +48,14 @@ export function loadSettings(): Settings {
       const p = saved.bindings?.pad?.[a];
       if (Array.isArray(k)) out.bindings.keys[a] = [k[0] ?? '', k[1] ?? ''];
       if (typeof p === 'number') out.bindings.pad[a] = p;
+    }
+    // An action that is newer than your settings gives way to what you had already put on its button.
+    const { keys, pad } = saved.bindings ?? {};
+    for (const a of ACTIONS) {
+      const others = ACTIONS.filter((b) => b !== a);
+      if (keys && !keys[a]) out.bindings.keys[a] = out.bindings.keys[a].map((k) => (others.some((b) => out.bindings.keys[b].includes(k)) ? '' : k)) as [string, string];
+      const taken = (n: number): boolean => others.some((b) => out.bindings.pad[b] === n);
+      if (pad && pad[a] === undefined && taken(out.bindings.pad[a])) out.bindings.pad[a] = [4, 8, 10, 12, 13].find((n) => !taken(n)) ?? out.bindings.pad[a];
     }
     return out;
   } catch {

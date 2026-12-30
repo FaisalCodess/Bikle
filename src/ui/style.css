@@ -90,6 +90,7 @@ kbd, .chip { font: inherit; font-size: 13px; font-weight: 700; background: var(-
 .x:hover { background: var(--red); }
 .ico { width: 1.2em; height: 1.2em; flex: none; }
 .body { padding: 14px 20px 14px; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #241a2a44 transparent; }
+.run { margin-left: auto; color: var(--gold); font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 20px 22px; background: var(--paper-2); border-top: 2px solid var(--line); }
 .foot .main { grid-column: 1 / -1; }
 .tabs { --side: 14px; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 17px var(--side) 8px; background: var(--paper-2); border-bottom: 2px solid var(--line); flex: none; }

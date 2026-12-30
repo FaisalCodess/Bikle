@@ -7,6 +7,7 @@ import { ACTIONS, type Action } from './input/bindings';
 import { Input } from './input/input';
 import { mountTouch } from './input/touch';
 import { CAMERA, ChaseCamera } from './render/camera';
+import { clearTo } from './render/sight';
 import { Debris, Puffs, Skids } from './render/effects';
 import { Gauges } from './render/gauges';
 import { BikeAnimator } from './render/bikeAnimator';
@@ -23,7 +24,7 @@ import { Ghost, Recorder } from './ghost';
 import { Loader, type Loaded } from './loader';
 import { ghostOf, submit, type Row } from './online';
 import { loadQuests, type Deed } from './quests';
-import { InputLog } from './replay';
+import { InputLog, MAX_TICKS } from './replay';
 import { picksOn, togglePick, type Pick } from './rivals';
 import { loadSettings, saveSettings } from './settings';
 import { addRun, markPosted, resultOf } from './store';
@@ -368,7 +369,7 @@ async function boot(): Promise<void> {
   // --- Watching a run from the leaderboard ---
   interface Film { spec: MapSpec; ghost: Ghost; at: number; end: number; playing: boolean; up: boolean }
   let film: Film | null = null;
-  const bar = new FilmBar({ toggle: () => toggleFilm(), seek: (k) => film && seek(k * film.end), close: () => endFilm() });
+  const bar = new FilmBar({ toggle: () => toggleFilm(), seek: (k) => film && seek(k * film.end), close: () => endFilm(), camera: () => switchCamera() });
   const showRun = async (spec: MapSpec, row: Row): Promise<void> => {
     const g = runs.get(row.id) ?? new Ghost((await ghostOf(row.id)).ghost);
     if (g.length < 2) throw new Error('Nothing to watch');
@@ -519,9 +520,14 @@ async function boot(): Promise<void> {
   );
 
   let wasLocked = false;
+  let fullAt = -Infinity; // when full screen was last switched with a key
   document.addEventListener('pointerlockchange', () => {
     const now = document.pointerLockElement === canvas;
-    if (wasLocked && !now && riding) pause();
+    if (wasLocked && !now && riding) {
+      // Going in or out of full screen lets go of the mouse too. That is no reason to stop: take it back.
+      if (performance.now() - fullAt < 1500) setTimeout(() => riding && !document.pointerLockElement && document.hasFocus() && lock(), 350);
+      else pause();
+    }
     wasLocked = now;
   });
   canvas.addEventListener('pointerdown', (e) => {
@@ -537,6 +543,7 @@ async function boot(): Promise<void> {
     if (film) return a === 'restart' ? seek(0) : a === 'pause' ? toggleFilm() : undefined;
     if (a === 'restart') restart();
     else if (a === 'recentre') chase.recentre();
+    else if (a === 'camera') switchCamera();
     else if (riding) pause();
     else if (menu.open) play();
   };
@@ -555,6 +562,7 @@ async function boot(): Promise<void> {
     if (e.target === $('menu') && e.buttons & 1) turned -= e.movementX * 0.008;
   });
   input.onDevice = showHints;
+  $('t-camera').addEventListener('click', () => switchCamera());
   $('t-restart').addEventListener('click', restart);
   $('t-pause').addEventListener('click', pause);
 
@@ -564,6 +572,7 @@ async function boot(): Promise<void> {
     const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
     const bound = ACTIONS.some((a) => settings.bindings.keys[a].includes(e.code));
     if (film && !bound && filmKey(e.code)) return e.preventDefault();
+    if (e.code === 'F11' || (e.code === 'KeyF' && !typing && !bound)) fullAt = performance.now();
     if (e.code === 'Escape' && riding) pause();
     else if (menu.open && !(typing && e.code !== 'Escape') && !bound && menu.key(e.code)) e.preventDefault();
     else if (e.code === 'KeyM' && !typing && !bound) menu.toggleMusic();
@@ -579,11 +588,13 @@ async function boot(): Promise<void> {
     else if (m === 'back') {
       sound.ui('back');
       endFilm();
-    } else if (m === 'left' || m === 'right') jumpBy(m === 'left' ? -3 : 3);
+    } else if (m === 'square') switchCamera();
+    else if (m === 'left' || m === 'right') jumpBy(m === 'left' ? -3 : 3);
     else if (m === 'tabLeft' || m === 'tabRight') jumpBy(m === 'tabLeft' ? -10 : 10);
   };
   /** Space is a key you ride with, but not while you watch. */
   addEventListener('keydown', (e) => {
+    if (film && !e.repeat && settings.bindings.keys.camera.includes(e.code)) switchCamera();
     if (film && e.code === 'Space' && !e.repeat) {
       e.preventDefault();
       toggleFilm();
@@ -597,7 +608,7 @@ async function boot(): Promise<void> {
     return true;
   };
   canvas.addEventListener('pointermove', (e) => {
-    if (film && e.buttons & 1) chase.look(-e.movementX * 0.006, e.movementY * 0.004);
+    if ((film && e.buttons & 1) || (riding && e.pointerType === 'touch')) chase.look(-e.movementX * 0.006, e.movementY * 0.004);
   });
 
   // --- Quests ---
@@ -607,6 +618,14 @@ async function boot(): Promise<void> {
     toast.classList.remove('pop');
     void toast.offsetWidth;
     toast.classList.add('pop');
+  };
+  const switchCamera = (): void => {
+    const free = settings.camera !== 'free';
+    settings.camera = free ? 'free' : 'chase';
+    saveSettings(settings);
+    sound.ui('tab');
+    const by = { pad: `Turn it with the ${settings.swapSticks ? 'left' : 'right'} stick`, touch: 'Drag on the right side to turn it', keyboard: 'Turn it with the mouse' }[input.device];
+    tell(free ? `<b>Free camera</b><span>${by}</span>` : '<b>Chase camera</b><span>Stays behind the bike</span>');
   };
   const did = (deed: Deed, n = 1): void => {
     for (const q of quests.add(deed, n)) {
@@ -663,6 +682,7 @@ async function boot(): Promise<void> {
     const have = resultOf(spec)?.posted;
     place.textContent = '';
     if (have && have <= ticks) return;
+    if (ticks > MAX_TICKS) return void (place.textContent = `Only runs under ${(MAX_TICKS * DT) / 60} minutes go on the leaderboard`);
     const said = (t: string): void => {
       if (!$('result').hidden && cur.spec === spec) place.textContent = t;
     };
@@ -873,6 +893,18 @@ async function boot(): Promise<void> {
   const watch = { time: 0, frames: 0, warm: false };
   const stats = { frames: 0, time: 0, worst: 0, cpu: 0, sim: 0, simTicks: 0 };
 
+  const HANDS_OFF: Readonly<SimInput> = { steer: 0, throttle: 0, brake: 0, boost: false, drift: false, jump: false, flip: 0 };
+  /** One tick of the ride, with what is in `tickInput`. */
+  const step = (): void => {
+    const { sim } = cur;
+    prev.copy(sim.s);
+    quantise(tickInput);
+    if (!sim.finished) presses.add(tickInput);
+    sim.step(tickInput);
+    if (sim.running || sim.finished) recorder.tick(sim.clock, sim.s);
+    if (sim.evCount > 0) events();
+    stats.simTicks++;
+  };
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
     if (!cur) return void ((last = now), input.poll(0));
@@ -883,28 +915,34 @@ async function boot(): Promise<void> {
     const dt = Math.min(raw, 0.1);
     input.poll(dt);
 
-    if (riding) {
+    // Home by another way than the pause card: that ride is over.
+    if (!riding && !film && sim.clock > 0 && !menu.paused) resetRun();
+    // A pause is only a menu: the ride and its clock go on under it, with nobody on the controls. Else you could stop and think.
+    const under = !riding && !film && menu.paused && sim.clock > 0;
+    if (under) {
+      Object.assign(tickInput, HANDS_OFF);
+      // The browser stands still while another tab is open. Make up for it, or start over if that was very long.
+      const missed = Math.floor((raw - dt) / DT);
+      if (missed > MAX_TICKS) resetRun();
+      else for (let i = 0; i < missed && !(sim.finished || sim.drowned || sim.wrecked); i++) step();
+    }
+    const live = riding || (under && sim.clock > 0);
+    if (live) {
       acc += dt;
       while (acc >= DT) {
         acc -= DT;
-        prev.copy(sim.s);
-        input.tick(tickInput, DT, sim.s.grounded ? -1 : sim.s.airTime);
-        quantise(tickInput);
-        if (!sim.finished) presses.add(tickInput);
-        sim.step(tickInput);
-        if (sim.running || sim.finished) recorder.tick(sim.clock, sim.s);
-        if (sim.evCount > 0) events();
-        stats.simTicks++;
+        if (riding) input.tick(tickInput, DT, sim.s.grounded ? -1 : sim.s.airTime);
+        step();
       }
     }
     stats.sim += performance.now() - t0;
     // Water or a crash ends the run: a moment to see it, then straight back to the start.
-    if (riding && !sim.finished && (sim.drowned || sim.wrecked) && (over += dt) > (sim.drowned ? 0.6 : 0.95)) resetRun();
+    if (live && !sim.finished && (sim.drowned || sim.wrecked) && (over += dt) > (sim.drowned ? 0.6 : 0.95)) resetRun();
     if (film) roll(dt);
-    else shown.blend(prev, sim.s, riding ? acc / DT : 1);
+    else shown.blend(prev, sim.s, live ? acc / DT : 1);
 
     const outside = riding || film !== null; // the menu is out of the way
-    const moving = riding || film?.playing === true;
+    const moving = live || film?.playing === true;
     const boxes = !outside && menu.page === 'boxes';
     const home = !outside && menu.page !== 'pause' && !sim.running;
     wind.value += dt;
@@ -939,12 +977,12 @@ async function boot(): Promise<void> {
     bike.mesh.rotation.y = shown.heading + parked;
     if (outside) chase.look(input.lookX, input.lookY);
     input.lookX = input.lookY = 0;
-    chase.update(shown, dt, terrainAt, 0);
+    chase.update(shown, dt, terrainAt, home || boxes ? 'chase' : settings.camera, (a, b) => clearTo(cur.world, a, b));
     // Ghosts run on the same clock as you, and set off when you do.
-    if (riding && sim.clock > 0) {
-      const live = sim.running && sim.s.crash === 0;
-      if (!live) since += dt / DT;
-      ghosts.update(sim.clock - 1 + (live ? acc / DT : since), dt, shown, chase.camera, cur.world);
+    if (live && sim.clock > 0) {
+      const ticking = sim.running && sim.s.crash === 0;
+      if (!ticking) since += dt / DT;
+      ghosts.update(sim.clock - 1 + (ticking ? acc / DT : since), dt, shown, chase.camera, cur.world);
     } else ghosts.hide();
     // Keep the bike clear of the menu.
     const aside = !outside && !boxes && innerWidth > 900 ? 0.19 : 0;
@@ -964,7 +1002,7 @@ async function boot(): Promise<void> {
       trail(dt);
       sound.lift(shown.boosting === 1);
     }
-    if (riding) count(dt);
+    if (live) count(dt);
     if ((sample.mesh.visible = garage)) showOff(dt);
     dust.update(moving || boxes || home ? dt : 0);
     debris.update(moving ? dt : 0);
@@ -982,8 +1020,10 @@ async function boot(): Promise<void> {
       renderer.autoClear = true;
     }
 
+    if (live) sound.engine?.update(dt, Math.abs(shown.speed), tickInput.throttle, !shown.grounded, shown.boosting === 1, shown.drift, shown.crash <= 0);
+    else if (film?.playing) sound.engine?.update(dt, Math.abs(shown.speed), 1, !shown.grounded, shown.boosting === 1, shown.drift, true);
+    else sound.engine?.update(dt, 0, 0, false, false, 0, false);
     if (riding) {
-      sound.engine?.update(dt, Math.abs(shown.speed), tickInput.throttle, !shown.grounded, shown.boosting === 1, shown.drift, shown.crash <= 0);
       // Goal marker sticks to the edge of the screen when the goal is out of view.
       const g = field.goal;
       goalAt.set(g.x, 24, g.z).project(chase.camera);
@@ -993,8 +1033,7 @@ async function boot(): Promise<void> {
       goalTag.hidden = sim.finished;
       goalTag.style.transform = `translate(${gx.toFixed(1)}px, ${gy.toFixed(1)}px)`;
       if (sim.clock !== lastClock) clockText.textContent = timeText((lastClock = sim.clock));
-    } else if (film?.playing) sound.engine?.update(dt, Math.abs(shown.speed), 1, !shown.grounded, shown.boosting === 1, shown.drift, true);
-    else sound.engine?.update(dt, 0, 0, false, false, 0, false);
+    }
 
     // The rest of the page text changes a few times a second at most.
     slowTick += dt;
@@ -1004,6 +1043,7 @@ async function boot(): Promise<void> {
       if (k !== lastKmh) kmh.textContent = String((lastKmh = k));
       const left = Math.round(Math.hypot(field.goal.x - shown.x, field.goal.z - shown.z));
       if (left !== lastGoal) goalDist.textContent = `${(lastGoal = left)} m`;
+      if (menu.paused && !riding) menu.under(sim.clock > 0 ? timeText(sim.clock) : '');
       sound.wind(moving ? Math.abs(shown.speed) : 0);
       if (riding && hintTime > 0 && (hintTime -= 0.1) <= 0) keys.classList.add('faded');
     }

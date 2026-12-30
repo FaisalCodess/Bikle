@@ -177,6 +177,18 @@ export class Menu {
     else this.showPause();
   }
 
+  /** The pause card, or something opened from it. */
+  get paused(): boolean {
+    return this.open && this.base === 'pause';
+  }
+  /** The ride goes on under the pause card: its time, and where the bike has got to. */
+  under(time: string): void {
+    const el = this.page === 'pause' ? this.sheet.querySelector('[data-run]') : null;
+    if (!el || el.textContent === time) return;
+    el.textContent = time;
+    this.draw();
+  }
+
   /** The map being shown changed, or finished building. */
   refresh(spec: MapSpec, failed = ''): void {
     this.spec = spec;
@@ -535,7 +547,7 @@ export class Menu {
   // --- Pause ---
   private showPause(): void {
     const { spec } = this;
-    this.render('pause', `<header class="bar"><h2>Paused</h2></header><div class="body">
+    this.render('pause', `<header class="bar"><h2>Paused</h2><b class="run" data-run aria-label="Your time, still running"></b></header><div class="body">
         <div class="picture"><div class="frame"><canvas class="pic" width="640" height="640" role="img" aria-label="Where you are on the map"></canvas></div>${spec.day ? plate(spec.day) : ''}<div class="plaque"><h2>${mapName(spec.seed)}</h2></div></div>
         ${this.times()}
         <label class="opt">Ride against your best run<input type="checkbox" data-a="ghost" ${this.settings.ghost ? 'checked' : ''}></label>
@@ -756,6 +768,7 @@ export class Menu {
       <label class="opt">Swap the controller sticks<input type="checkbox" data-s="swapSticks" ${s.swapSticks ? 'checked' : ''}></label>
       <label class="opt">Vibration<input type="checkbox" data-s="vibration" ${s.vibration ? 'checked' : ''}></label>
       <h3>Camera</h3>
+      <label class="opt">Camera<select data-s="camera"><option value="chase" ${s.camera === 'chase' ? 'selected' : ''}>Chase: stays behind you</option><option value="free" ${s.camera === 'free' ? 'selected' : ''}>Free: you turn it</option></select></label>
       <label class="opt">Look speed<input type="range" min="0.3" max="2.5" step="0.1" value="${s.lookSpeed}" data-s="lookSpeed"></label>
       <label class="opt">Invert up and down<input type="checkbox" data-s="invertY" ${s.invertY ? 'checked' : ''}></label>
       <label class="opt">Camera shake<input type="checkbox" data-s="shake" ${s.shake ? 'checked' : ''}></label>
@@ -872,6 +885,7 @@ export class Menu {
         line(padIcon(pad.drift, st), 'Drift: hold while steering'),
         line(padIcon(pad.boost, st), 'Boost, filled by flips'),
         line(padIcon(pad.back, st), 'Brake'),
+        line(padIcon(pad.camera, st), 'Chase or free camera'),
         line(padIcon(pad.restart, st), 'Restart'),
       ].join('');
     }
@@ -883,6 +897,7 @@ export class Menu {
       line(k('drift'), 'Drift: hold while steering'),
       line(k('boost'), 'Boost, filled by flips'),
       line(k('back'), 'Brake, front flip in the air'),
+      line(k('camera'), 'Chase or free camera'),
       line(k('restart'), 'Restart'),
     ].join('');
   }

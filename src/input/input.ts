@@ -204,7 +204,7 @@ export class Input {
       return;
     }
     if (a === 'jump') this.jumpTap = true;
-    else if (a === 'restart' || a === 'pause' || a === 'recentre') this.onAction(a);
+    else if (a === 'restart' || a === 'pause' || a === 'camera' || a === 'recentre') this.onAction(a);
   }
 
   /** Read the controller. Call once per frame. */

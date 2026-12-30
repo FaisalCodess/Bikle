@@ -1,4 +1,4 @@
-export const ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'drift', 'boost', 'brake', 'restart', 'recentre', 'pause'] as const;
+export const ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'drift', 'boost', 'brake', 'restart', 'camera', 'recentre', 'pause'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export const ACTION_NAMES: Record<Action, string> = {
@@ -11,6 +11,7 @@ export const ACTION_NAMES: Record<Action, string> = {
   boost: 'Boost',
   brake: 'Brake (second binding)',
   restart: 'Restart',
+  camera: 'Chase or free camera',
   recentre: 'Centre camera',
   pause: 'Pause',
 };
@@ -36,10 +37,11 @@ export function defaultBindings(): Bindings {
       brake: ['Mouse2', ''],
       jump: ['Space', ''],
       restart: ['KeyR', ''],
+      camera: ['KeyV', ''],
       recentre: ['KeyC', 'Mouse1'],
       pause: ['KeyP', ''],
     },
-    pad: { forward: 7, back: 6, left: 14, right: 15, drift: 2, boost: 5, brake: 1, jump: 0, restart: 3, recentre: 11, pause: 9 },
+    pad: { forward: 7, back: 6, left: 14, right: 15, drift: 2, boost: 5, brake: 1, jump: 0, restart: 3, camera: 4, recentre: 11, pause: 9 },
   };
 }
 
