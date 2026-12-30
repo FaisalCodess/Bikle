@@ -10,6 +10,7 @@
   <body>
     <canvas id="view" tabindex="-1" aria-label="Game view"></canvas>
     <div id="hud">
+      <div id="names" aria-hidden="true"></div>
       <div class="time"><b id="clock">0:00.000</b><span id="best"></span></div>
       <div class="mini" id="mini" hidden></div>
       <div class="goal" id="goal"><span id="goal-dist"></span><i></i></div>
@@ -20,6 +21,7 @@
       <div class="keys" id="keys"></div>
     </div>
     <div id="touch" hidden></div>
+    <div id="film" role="group" aria-label="Replay" hidden></div>
     <div class="corner"><button id="t-restart">Restart</button><button id="t-pause">Pause</button></div>
     <pre id="debug" hidden></pre>
     <div id="tools"></div>

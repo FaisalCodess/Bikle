@@ -48,7 +48,7 @@ export interface MapData extends WorldData {
   trees: Tree[];
   props: Prop[];
   landmark: { x: number; y: number; z: number; kind: number; yaw: number };
-  goal: { x: number; z: number; half: number; heading: number; y: number };
+  goal: { x: number; z: number; half: number; high: number; heading: number; y: number };
   /** Metres from start to goal in a straight line, and along the road. */
   direct: number;
   roadLength: number;
@@ -822,7 +822,9 @@ export function generateMap(spec: MapSpec, attempt = 0): MapData | null {
   // Road starts 6 points in, and the goal is some way from the far end, so both have run-off.
   const dir = (i: number): number => heading(road[i * 2 + 2] - road[i * 2 - 2], road[i * 2 + 3] - road[i * 2 - 1]);
   const gi = n - RUNOFF;
-  const goal = { x: road[gi * 2], z: road[gi * 2 + 1], half: rules.half + 4, heading: dir(gi), y: ends.decks.find((d) => d.from <= gi && d.to >= gi)?.y[0] ?? ry[gi] };
+  // The arch is as grand as there is room for.
+  const [half, high] = ends.goal === 'gate' ? [rules.half + 4.8, 17] : ends.goal === 'cave' ? [rules.half + 1.6, 7.9] : ends.goal === 'ship' ? [8, 9.6] : [rules.half + 1.8, 10.7];
+  const goal = { x: road[gi * 2], z: road[gi * 2 + 1], half, high, heading: dir(gi), y: ends.decks.find((d) => d.from <= gi && d.to >= gi)?.y[0] ?? ry[gi] };
   const spawn = { x: road[12], z: road[13], heading: dir(6), y: ry[6] };
 
   const obstacles: Obstacle[] = [];

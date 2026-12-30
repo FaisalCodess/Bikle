@@ -35,6 +35,17 @@ export class Recorder {
   }
 }
 
+/**
+ * A smooth curve through a recording, `t` of the way from the second of four samples to the third. Samples are
+ * 5 cm steps, 20 times a second: straight lines between them would jitter. Returns the place and, in `slope`, how fast it changes a sample.
+ */
+function curve(a: number, b: number, c: number, d: number, t: number): number {
+  const u = 1 - t;
+  slope = (-u * u * a + (3 * t * t - 4 * t) * b + (-3 * t * t + 2 * t + 1) * c + t * t * d) / 2;
+  return (u * u * u * a + (3 * t * t * t - 6 * t * t + 4) * b + (-3 * t * t * t + 3 * t * t + 3 * t + 1) * c + t * t * t * d) / 6;
+}
+let slope = 0;
+
 /** Plays a recording back into a bike state. */
 export class Ghost {
   private readonly d: Int16Array;
@@ -57,12 +68,17 @@ export class Ghost {
     const b = a + F;
     const d = this.d;
     const span = EVERY * DT;
-    out.x = lerp(d[a], d[b], t) / 20;
-    out.y = lerp(d[a + 1], d[b + 1], t) / 20;
-    out.z = lerp(d[a + 2], d[b + 2], t) / 20;
-    out.vx = (d[b] - d[a]) / 20 / span;
-    out.vy = (d[b + 1] - d[a + 1]) / 20 / span;
-    out.vz = (d[b + 2] - d[a + 2]) / 20 / span;
+    // Past either end the line goes straight on, so that it starts and ends exactly where the run did.
+    const along = (k: number): number => {
+      const [p, q] = [d[a + k], d[b + k]];
+      return curve(i > 0 ? d[a - F + k] : 2 * p - q, p, q, i + 2 < this.length ? d[b + F + k] : 2 * q - p, t) / 20;
+    };
+    out.x = along(0);
+    out.vx = slope / 20 / span;
+    out.y = along(1);
+    out.vy = slope / 20 / span;
+    out.z = along(2);
+    out.vz = slope / 20 / span;
     const turn = wrap((d[b + 3] - d[a + 3]) / 10000);
     const flip = wrap((d[b + 4] - d[a + 4]) / 10000);
     out.heading = d[a + 3] / 10000 + turn * t;

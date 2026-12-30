@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { MOST } from '../rivals';
 import { HALF } from '../gen/map';
 
+const GHOSTS = MOST + 1; // and your own best
 /**
  * The boost tank, drawn by one shader. Doing this in WebGL instead of
  * the page keeps the HUD free of per-frame layout work and memory churn.
@@ -52,7 +54,7 @@ export class Gauges {
     );
     // A round window on the map. You are the arrow, and ahead is always up.
     this.map = quad(
-      `uniform sampler2D tMap; uniform vec2 at, ahead, goal, ghost; uniform float reach;
+      `uniform sampler2D tMap; uniform vec2 at, ahead, goal, ghosts[${GHOSTS}]; uniform float reach;
       const vec2 me = vec2(0.0, -0.32);
       vec4 over(vec4 a, vec3 c, float k){ return vec4(mix(a.rgb, c, k), 1.0); }
       // Signed distance to a dart pointing up
@@ -66,7 +68,8 @@ export class Gauges {
         vec2 w = at + (side * q.x + ahead * q.y) * reach;       // metres
         vec2 uv = 0.5 - w / ${(HALF * 2).toFixed(1)};
         vec4 c = vec4(texture2D(tMap, clamp(uv, 0.002, 0.998)).rgb, 1.0);
-        float d = length(p - ghost);
+        float d = 9.0;
+        for (int i = 0; i < ${GHOSTS}; i++) d = min(d, length(p - ghosts[i]));
         c = over(c, vec3(0.03, 0.16, 0.75), smoothstep(aa, -aa, d - 0.085));
         c = over(c, vec3(0.55, 0.85, 1.0), smoothstep(aa, -aa, d - 0.05));
         d = length(p - goal);
@@ -78,7 +81,7 @@ export class Gauges {
         c.rgb *= 1.0 - smoothstep(0.86, 1.0, r) * 0.35;
         gl_FragColor = c;
       }`,
-      { tMap: { value: null }, at: { value: new THREE.Vector2() }, ahead: { value: new THREE.Vector2(0, 1) }, goal: { value: new THREE.Vector2() }, ghost: { value: new THREE.Vector2(9, 9) }, reach: { value: 170 } },
+      { tMap: { value: null }, at: { value: new THREE.Vector2() }, ahead: { value: new THREE.Vector2(0, 1) }, goal: { value: new THREE.Vector2() }, ghosts: { value: Array.from({ length: GHOSTS }, () => new THREE.Vector2(9, 9)) }, reach: { value: 170 } },
     );
     this.map.visible = false;
     this.scene.add(this.tank, this.map);
@@ -107,8 +110,8 @@ export class Gauges {
     (this.map.material.uniforms.rect.value as THREE.Vector4).set(((box.left + r) / w) * 2 - 1, 1 - ((box.top + r) / h) * 2, (r * 2) / w, (r * 2) / h);
   }
 
-  /** `ghost` is null when there is nobody to chase. */
-  steer(x: number, z: number, heading: number, goal: { x: number; z: number }, ghost: THREE.Vector3 | null): void {
+  /** `ghosts` are the places of everyone you ride against. */
+  steer(x: number, z: number, heading: number, goal: { x: number; z: number }, ghosts: readonly THREE.Vector3[]): void {
     if (!this.map.visible) return;
     const u = this.map.material.uniforms;
     const s = Math.sin(heading);
@@ -125,8 +128,7 @@ export class Gauges {
     // The goal waits at the rim until it is close.
     const far = spot(goal, u.goal.value);
     if (far > 0.86) u.goal.value.multiplyScalar(0.86 / far);
-    if (ghost) spot(ghost, u.ghost.value);
-    else u.ghost.value.set(9, 9);
+    (u.ghosts.value as THREE.Vector2[]).forEach((v, i) => (ghosts[i] ? spot(ghosts[i], v) : v.set(9, 9)));
   }
 
   /** Lights up the middle of the gauge. */

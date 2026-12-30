@@ -4,8 +4,8 @@ import type { Settings } from '../settings';
 import { FlipStick } from './flipStick';
 import { ACTIONS, type Action, padStyle, type PadStyle } from './bindings';
 
-export type MenuMove = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back';
-const MENU_BUTTONS: [number, MenuMove][] = [[0, 'ok'], [1, 'back'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
+export type MenuMove = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabLeft' | 'tabRight' | 'square';
+const MENU_BUTTONS: [number, MenuMove][] = [[0, 'ok'], [1, 'back'], [2, 'square'], [4, 'tabLeft'], [5, 'tabRight'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
 
 export type Device = 'keyboard' | 'pad' | 'touch';
 
@@ -14,6 +14,9 @@ export type Device = 'keyboard' | 'pad' | 'touch';
 const PAD_QUIET = 400; // no controller use for this long before a key press counts as moving to the keyboard
 const KEY_WAIT = 150; // time for the controller button to show up after its key
 const PAD_GONE = 1500; // how long a lost controller may take to come back
+// With a worn cable or a weak USB port, the rumble motors can knock the controller off for a second.
+const RUMBLE_DROP = 1000; // lost this soon after a rumble...
+const RUMBLE_BACK = 4000; // ...and back this soon: the rumble did it, nobody pulled the plug
 
 /** Collects keyboard, mouse, controller and touch into one SimInput per tick. */
 export class Input {
@@ -23,8 +26,12 @@ export class Input {
   /** Camera movement since the last frame, in radians. */
   lookX = 0;
   lookY = 0;
+  /** How far the right stick is pushed sideways while a menu is open, -1 to 1. */
+  turn = 0;
   onAction: (a: Action) => void = () => {};
   onDevice: () => void = () => {};
+  /** Rumbling made the controller drop out, so vibration has just been turned off. */
+  onShaky: () => void = () => {};
   /** Controller buttons while a menu is open. */
   onMenu: (move: MenuMove) => void = () => {};
   /** When set, the next key or button goes here instead of the game. */
@@ -53,6 +60,9 @@ export class Input {
   private keyAt = -1;
   /** When the last controller went away, or -1. */
   private lostAt = -1;
+  private rumbled = -Infinity;
+  /** When a rumble seems to have knocked the controller off, or -1. */
+  private knocked = -1;
   private readonly rumble = { duration: 0, strongMagnitude: 0, weakMagnitude: 0, startDelay: 0 };
 
   constructor(private readonly settings: Settings, surface: HTMLElement) {
@@ -72,6 +82,7 @@ export class Input {
     addEventListener('blur', () => this.release());
     addEventListener('gamepadconnected', (e) => this.setPad(e.gamepad));
     addEventListener('gamepaddisconnected', () => {
+      if (performance.now() - this.rumbled < RUMBLE_DROP) this.knocked = performance.now();
       // One controller can be listed twice, over its cable and Bluetooth. Losing one leaves the other.
       const left = navigator.getGamepads().find((p) => p?.connected);
       if (left) return this.setStyle(left);
@@ -87,6 +98,11 @@ export class Input {
     this.padUsed = performance.now();
     this.setStyle(p);
     this.setDevice('pad');
+    if (this.knocked >= 0 && this.padUsed - this.knocked < RUMBLE_BACK && this.settings.vibration) {
+      this.settings.vibration = false;
+      this.onShaky();
+    }
+    this.knocked = -1;
   }
 
   private setStyle(p: Gamepad): void {
@@ -103,7 +119,7 @@ export class Input {
     this.padAny.fill(false);
     this.padMuted.fill(false);
     this.stickX = this.stickY = this.triggerBrake = this.triggerGas = 0;
-    this.menuStick = 0;
+    this.menuStick = this.turn = 0;
   }
 
   private usePad(now: number): void {
@@ -230,6 +246,9 @@ export class Input {
     this.stickY = this.axis(p.axes[swap + 1] ?? 0, 0.14);
     const lx = this.axis(p.axes[2 - swap] ?? 0, 0.14);
     const ly = this.axis(p.axes[3 - swap] ?? 0, 0.14);
+    // The left stick moves through a menu, so there it is always the right one, swapped or not.
+    const side = this.enabled ? 0 : this.axis(p.axes[2] ?? 0, 0.14);
+    this.turn = side * Math.abs(side);
     if (!this.enabled) {
       const y = p.axes[1] ?? 0;
       const push = Math.abs(y) > 0.6 ? Math.sign(y) : Math.abs(y) < 0.3 ? 0 : this.menuStick;
@@ -286,6 +305,7 @@ export class Input {
       this.rumble.duration = ms;
       this.rumble.strongMagnitude = clamp(strong, 0, 1);
       this.rumble.weakMagnitude = clamp(weak, 0, 1);
+      this.rumbled = performance.now();
       act.playEffect('dual-rumble', this.rumble).catch(() => {});
     } else if (this.device === 'touch' && strong > 0.3) {
       navigator.vibrate?.(Math.min(60, ms));

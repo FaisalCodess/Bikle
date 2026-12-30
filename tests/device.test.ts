@@ -3,7 +3,7 @@ import { Input } from '../src/input/input';
 import { defaultBindings } from '../src/input/bindings';
 import type { Settings } from '../src/settings';
 
-type Pad = { id: string; connected: boolean; timestamp: number; axes: number[]; buttons: { value: number }[] };
+type Pad = { vibrationActuator?: unknown; id: string; connected: boolean; timestamp: number; axes: number[]; buttons: { value: number }[] };
 const makePad = (id = 'Wireless Controller (054c)'): Pad =>
   ({ id, connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ value: 0 })) });
 
@@ -88,4 +88,73 @@ it('lets go of the buttons of a controller that is gone, then shows the keyboard
   expect(out.throttle).toBe(0);
   wait(2000);
   expect(input.device).toBe('keyboard');
+});
+
+const shaky = (): Settings => {
+  const settings = { bindings: defaultBindings(), lookSpeed: 1, vibration: true } as Settings;
+  input = new Input(settings, { addEventListener: () => {} } as unknown as HTMLElement);
+  pads[0].vibrationActuator = { playEffect: () => Promise.resolve() };
+  on.gamepadconnected({ gamepad: pads[0] });
+  wait(100);
+  return settings;
+};
+const drop = (after: number, away: number): void => {
+  const [p] = pads;
+  wait(after);
+  pads = [];
+  on.gamepaddisconnected({ gamepad: p });
+  wait(away);
+  pads = [p];
+  on.gamepadconnected({ gamepad: p });
+};
+it('stops rumbling when that is what disconnects the controller', () => {
+  const settings = shaky();
+  let told = 0;
+  input.onShaky = () => told++;
+  input.vibrate(0.5, 0.4, 80);
+  drop(100, 900);
+  expect([settings.vibration, told]).toEqual([false, 1]);
+});
+it('keeps rumbling when the controller went away for another reason', () => {
+  const settings = shaky();
+  drop(100, 900); // no rumble before it
+  input.vibrate(0.5, 0.4, 80);
+  drop(3000, 900); // long after one
+  input.vibrate(0.5, 0.4, 80);
+  drop(100, 9000); // the plug was pulled
+  expect(settings.vibration).toBe(true);
+});
+it('gives L1, R1 and Square a meaning in menus, and only there', () => {
+  const moves: string[] = [];
+  input.onMenu = (m) => moves.push(m);
+  const tap = (b: number): void => {
+    pads[0].buttons[b].value = 1;
+    wait(50);
+    pads[0].buttons[b].value = 0;
+    wait(50);
+  };
+  tap(5);
+  input.enabled = false;
+  tap(4);
+  tap(5);
+  tap(2);
+  expect(moves).toEqual(['tabLeft', 'tabRight', 'square']);
+});
+it('turns the bike with the right stick in menus, swapped or not, and only there', () => {
+  pads[0].axes[2] = 1;
+  wait(20);
+  expect(input.turn).toBe(0); // riding: it looks around
+  input.enabled = false;
+  wait(20);
+  expect(input.turn).toBe(1);
+  pads[0].axes[2] = -0.5;
+  wait(20);
+  expect(input.turn).toBeLessThan(0);
+  pads[0].axes = [1, 0, 0.1, 0]; // the other stick, and a worn one that rests off centre
+  wait(20);
+  expect(input.turn).toBeCloseTo(0);
+  pads[0].axes[2] = 1;
+  wait(20);
+  on.gamepaddisconnected({ gamepad: pads.pop() });
+  expect(input.turn).toBe(0);
 });

@@ -319,10 +319,11 @@ export class WorldView {
       for (const s of [-1, 1]) for (let k = -1; k < 6; k++) box(at, thick, high / 6, thick, s * half, base + ((k + 0.5) * high) / 6, 0, k % 2 ? a : b);
       for (let k = -6; k <= 6; k++) box(at, half / 6.4, high * 0.16, thick * 0.75, (k * half) / 6.5, base + high * 1.05, 0, k % 2 ? a : b);
     };
-    // As grand as there is room for
+    // The outside of the arch is exactly what counts as the finish: `goal.half` and `goal.high`.
     const big = ends.goal === 'gate';
-    const [wide, high] = big ? [goal.half, 15] : ends.goal === 'cave' ? [roadHalf + 1.2, 7] : ends.goal === 'ship' ? [7.6, 8.5] : [roadHalf + 1.4, 9.5];
-    gate(goal, wide, high, big ? 1.6 : 0.8, '#fff3dc', '#ff6a2b');
+    const thick = big ? 1.6 : 0.8;
+    const [wide, high] = [goal.half - thick / 2, goal.high / 1.13];
+    gate(goal, wide, high, thick, '#fff3dc', '#ff6a2b');
     // A chequered band under the arch
     for (let k = -10; k <= 10; k++) for (let r = 0; r < 2; r++) box(goal, wide / 10.8, 0.95, big ? 0.5 : 0.3, (k * wide) / 10.8, y + high - 1.6 - r * 0.95, 0, (k + r) % 2 ? '#fff3dc' : '#2c2433');
     // Chequered flags on poles at the start, where there is ground to put them in

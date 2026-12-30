@@ -51,8 +51,8 @@ export interface WorldData {
   water: WaterZone[];
   /** `y` where you don't start on the ground itself. */
   spawn: { x: number; z: number; heading: number; y?: number };
-  /** Finish line, crossed in the direction of `heading` (default +Z). */
-  goal?: { x: number; z: number; half: number; heading?: number; /** Riding past far below it doesn't count. */ y?: number };
+  /** The finish arch, facing `heading`. It is drawn at exactly this size, and only riding through it counts: `half` is from its middle to the outside of a post, `high` from the ground at `y` to its top. */
+  goal?: { x: number; z: number; heading: number; y: number; half: number; high: number };
 }
 
 const GRID = 6; // metres per bucket

@@ -23,6 +23,8 @@ npm start          # the finished game and its leaderboard on http://localhost:8
 - `src/quests.ts` – three quests a day, one from each list. Add one to a list and it takes its turn; `did()` in `main.ts` reports what happens on a ride. `src/ui/pit.ts` draws the pit board they hang on.
 - `src/audio/ui.ts` – the sounds of the menu. Every button makes one: `listen()` in `src/ui/menu.ts` picks it from what the button does, and `data-snd` on a button overrides that. `src/audio/music.ts` is one song for the whole game: riding turns up a band that is always playing along, so it never starts over.
 - `src/replay.ts`, `src/online.ts`, `server/` – the leaderboard.
+- `src/rivals.ts` – which ghosts from the leaderboard you ride against, up to ten a map, kept in this browser. `src/render/ghosts.ts` draws them, your own best and their names. They appear the moment you start, on exactly your spot. Names are part of the page, so they keep their size and stay out of the motion blur; they stack instead of covering each other, and fade when the ghost is far away or something solid is in between.
+- `src/ui/film.ts` – the bar under a replay. The replay itself plays a ghost's recording on your bike's place: `roll()` in `main.ts`.
 
 ## Shortcuts
 
@@ -30,7 +32,7 @@ A shortcut is never shown: no dirt, no signs, no ramp, no gate, nothing on the m
 
 ## Starts and finishes
 
-`STARTS` and `GOALS` in `spec.ts` list them, and `ends.ts` builds them: `planEnds` shapes the road and the land, `dressEnds` puts the buildings there. A map asks for its seed's first choice and falls back to another one if that can't be built or ridden. A goal in the air only counts at its own height, not underneath it.
+`STARTS` and `GOALS` in `spec.ts` list them, and `ends.ts` builds them: `planEnds` shapes the road and the land, `dressEnds` puts the buildings there. A map asks for its seed's first choice and falls back to another one if that can't be built or ridden. The finish is the arch and nothing else: `goal.half` and `goal.high` in `map.ts` are its outside, `scene.ts` draws it at that size, and a bike that goes over it or round it has to come back and ride through.
 
 ## How days differ
 
@@ -57,6 +59,10 @@ Items only change how things look. Bikles (`bolts` in the code) are earned by ri
 ## Flips
 
 In the air: jump again and hold for a backflip, brake for a front flip. On a controller the steering stick does it too: back is a backflip, forward a front flip. `src/input/flipStick.ts` decides what counts as a push, so that steering doesn't flip and flipping doesn't steer.
+
+## Controllers
+
+L1 and R1 turn to the next tab in the menu, the garage and the boxes, and Square goes from the boxes to the garage. In the garage the right stick turns the bike. The menu marks the button the controller is on by itself (`mark` in `src/ui/menu.ts`), because browsers show no focus until the page has been clicked. With a worn cable or a weak USB port the rumble motors can knock a controller off USB for a second. The game notices when that happens right after a rumble, turns vibration off and says so; the player can turn it on again in the settings.
 
 ## Keys in the menu
 

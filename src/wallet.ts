@@ -135,6 +135,11 @@ function nearest(slot: Slot, colour: string): string {
   }
   return best;
 }
+/** Something to wear that looks like another rider, who is only known by four colours. */
+export function wornLike(p: Paint): Record<Slot, string> {
+  const like = (slot: Slot, colour: string): string => ITEMS.find((i) => i.slot === slot && i.colours[0] === colour)?.id ?? nearest(slot, colour);
+  return { ...STARTER, bike: like('bike', p.bike), wheels: like('wheels', p.trim), suit: like('suit', p.kit), helmet: like('helmet', p.helmet) };
+}
 const random = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 
 export function loadWallet(oldPaint: Paint): Wallet {

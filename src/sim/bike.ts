@@ -194,6 +194,7 @@ export class BikeSim {
       s.crash += DT;
       return;
     }
+    const before = this.pastGoal();
     this.steer(input);
     this.power(input);
     this.jump(input);
@@ -202,7 +203,7 @@ export class BikeSim {
     if (s.crash > 0) return;
     this.collide();
     if (s.crash > 0) return;
-    this.goal();
+    this.goal(before);
   }
 
   private steer(input: SimInput): void {
@@ -536,19 +537,21 @@ export class BikeSim {
     }
   }
 
-  private goal(): void {
-    if (!this.running) return;
+  /** Metres past the finish line, below zero before it. */
+  private pastGoal(): number {
     const g = this.world.data.goal;
-    if (!g) return;
+    return g ? (this.s.x - g.x) * dsin(g.heading) + (this.s.z - g.z) * dcos(g.heading) : -1;
+  }
+
+  /** Through the arch, from either side: not over it, not round it, and not just near it. `before` is `pastGoal` a tick ago. */
+  private goal(before: number): void {
+    const g = this.world.data.goal;
+    if (!this.running || !g || before < 0 === this.pastGoal() < 0) return;
     const s = this.s;
-    if (g.y !== undefined && s.y < g.y - 3) return;
-    const gx = dsin(g.heading ?? 0);
-    const gz = dcos(g.heading ?? 0);
-    const along = (s.x - g.x) * gx + (s.z - g.z) * gz;
-    if (along >= 0 && along < 8 && Math.abs((s.x - g.x) * gz - (s.z - g.z) * gx) < g.half) {
-      this.running = false;
-      this.finished = true;
-      this.emit(Ev.Finish, this.clock);
-    }
+    const side = (s.x - g.x) * dcos(g.heading) - (s.z - g.z) * dsin(g.heading);
+    if (Math.abs(side) > g.half || s.y > g.y + g.high || s.y < g.y - 3) return;
+    this.running = false;
+    this.finished = true;
+    this.emit(Ev.Finish, this.clock);
   }
 }

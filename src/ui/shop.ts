@@ -1,3 +1,4 @@
+import { stickIcon } from '../input/bindings';
 import { BOX, BOXES, ITEMS, RARITIES, RARITY_COLOUR, SLOTS, SLOT_NAMES, itemOf, type BoxKind, type Item, type Slot } from '../items';
 import { picture } from '../render/studio';
 import type { Wallet } from '../wallet';
@@ -10,6 +11,7 @@ export interface Shell {
   readonly page: Page;
   render(page: Page, html: string): void;
   bar(text: string): string;
+  padKey(button: 2 | 4 | 5): string;
   on(name: string, f: () => void): void;
   focus(selector: string): void;
   show(): void;
@@ -49,8 +51,8 @@ export class Shop {
     const dots = new Set(wallet.data.unseen.map((i) => itemOf.get(i)!.slot));
     const items = ITEMS.filter((i) => i.slot === slot);
     menu.render('garage', `${menu.bar(`${icons.brush}Garage`)}
-      <div class="slots" role="group" aria-label="What to change">${SLOTS.map((s) => `<button data-slot="${s}" aria-pressed="${s === slot}">${SLOT_NAMES[s]}${dots.has(s) && s !== slot ? '<b class="dot"></b>' : ''}</button>`).join('')}</div>
-      <div class="body"><p class="tally">${have} of ${all} collected</p>
+      <div class="slots" role="group" aria-label="What to change">${menu.padKey(4)}${SLOTS.map((s) => `<button data-slot="${s}" aria-pressed="${s === slot}">${SLOT_NAMES[s]}${dots.has(s) && s !== slot ? '<b class="dot"></b>' : ''}</button>`).join('')}${menu.padKey(5)}</div>
+      <div class="body"><p class="tally">${have} of ${all} collected<i class="lr">${stickIcon('R')}Turn the bike</i></p>
         <div class="grid">${items.map((i) => {
           const own = wallet.owned.has(i.id);
           return `<button class="card${own ? '' : ' locked'}" data-snd="${own ? 'on' : 'lock'}" style="--r:${RARITY_COLOUR[i.rarity]}" data-id="${i.id}" aria-label="${i.name}, ${i.rarity}${own ? '' : ', not found yet'}"><canvas></canvas><span>${i.name}</span>${own ? (fresh.has(i.id) ? '<b class="new">New</b>' : '') : LOCK}</button>`;
@@ -105,9 +107,9 @@ export class Shop {
         <p>You always get something new until you own everything of that rarity. Bikles only come from riding and quests.</p></aside>
       <div class="till">
         <button class="btn main" data-a="open" data-snd="lock" ${short > 0 ? 'disabled' : ''}>${short > 0 ? `${BOLT}${short} more to open this` : price ? `Open for ${BOLT}${price}` : 'Open for free'}</button>
-        <div class="kinds">${BOXES.map((k) => `<button data-kind="${k}" aria-pressed="${k === kind}">${CRATES[k]}<span><b>${BOX[k].name}</b><em class="${wallet.price(k) ? '' : 'free'}">${cost(k)}</em></span></button>`).join('')}</div>
+        <div class="kinds">${menu.padKey(4)}${BOXES.map((k) => `<button data-kind="${k}" aria-pressed="${k === kind}">${CRATES[k]}<span><b>${BOX[k].name}</b><em class="${wallet.price(k) ? '' : 'free'}">${cost(k)}</em></span></button>`).join('')}${menu.padKey(5)}</div>
       </div>
-      <div class="side"><button class="btn" data-a="garage">${icons.brush}Garage</button></div>`);
+      <div class="side"><button class="btn" data-a="garage">${menu.padKey(2)}${icons.brush}Garage</button></div>`);
     menu.on('garage', () => this.showGarage());
     menu.on('open', () => void this.open(kind));
     menu.sheet.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => {

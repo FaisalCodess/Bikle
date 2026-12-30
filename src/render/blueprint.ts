@@ -39,7 +39,9 @@ export function blueprint(mesh: THREE.Mesh): { opacity: { value: number } } {
   }
   g.setAttribute('edge', new THREE.BufferAttribute(edge, 3));
   const opacity = { value: 1 };
-  const mat = new THREE.MeshBasicMaterial({ transparent: true, fog: false });
+  // It moves along with you, so like your bike it wipes the alpha channel to stay out of the motion blur.
+  // And it is drawn a hair nearer than it is: a ghost right inside you shows as a glow over the bike instead of flickering.
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSeen = opacity;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 edge;\nvarying vec3 vEdge;\nvarying vec3 vHere;').replace('#include <project_vertex>', '#include <project_vertex>\nvEdge = edge;\nvHere = transformed;');

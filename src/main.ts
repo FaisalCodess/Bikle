@@ -14,16 +14,17 @@ import { Air } from './render/air';
 import { makeBike } from './render/bikeRig';
 import { Crate } from './render/box';
 import { Outfit } from './render/outfit';
-import { blueprint } from './render/blueprint';
+import { Ghosts, type Rival } from './render/ghosts';
 import { Post } from './render/post';
 import { WorldView, ownShadow, wind } from './render/scene';
 import { LIGHT, Sky } from './render/sky';
 import { dailySpec, layoutOf, mapHash, mapKey, parseHash, roadless, today, wayName, type MapSpec } from './gen/spec';
 import { Ghost, Recorder } from './ghost';
 import { Loader, type Loaded } from './loader';
-import { ghostOf, submit } from './online';
+import { ghostOf, submit, type Row } from './online';
 import { loadQuests, type Deed } from './quests';
 import { InputLog } from './replay';
+import { picksOn, togglePick, type Pick } from './rivals';
 import { loadSettings, saveSettings } from './settings';
 import { addRun, markPosted, resultOf } from './store';
 import { clamp } from './sim/dmath';
@@ -31,10 +32,11 @@ import { BikeSim, BikeState, Ev } from './sim/bike';
 import { quantise, type SimInput } from './sim/input';
 import { DT } from './sim/tuning';
 import { RARITIES, RARITY_COLOUR, type Slot } from './items';
+import { FilmBar } from './ui/film';
 import { Menu, timeText } from './ui/menu';
 import { BOLT } from './ui/shop';
 import type { Line } from './ui/trace';
-import { loadWallet } from './wallet';
+import { loadWallet, wornLike } from './wallet';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -72,10 +74,7 @@ async function boot(): Promise<void> {
 
   const bike = makeBike();
   const outfit = new Outfit(bike);
-  const rival = makeBike();
-  const rivalLook = blueprint(rival.mesh).opacity;
-  rival.mesh.visible = false;
-  scene.add(bike.mesh, rival.mesh);
+  scene.add(bike.mesh);
   const dust = new Puffs(320);
   const skids = new Skids();
   const sample = new Skids(80, 0.18); // the trail being looked at in the garage
@@ -96,15 +95,16 @@ async function boot(): Promise<void> {
   let ready = false; // false while another map is being built
   const recorder = new Recorder();
   const presses = new InputLog();
-  let ghost: Ghost | null = null;
-  const ghostState = new BikeState();
-  /** Somebody from the leaderboard to ride against, on one map. */
-  let rivalRun: { spec: MapSpec; name: string; ticks: number; ghost: string } | null = null;
+  /** Runs from the leaderboard fetched so far, by number. */
+  const runs = new Map<number, Ghost>();
+  const fetching = new Set<number>();
   let over = 0; // seconds since the run ended in water or a crash
+  let since = 0; // ticks since your clock stopped; the ghosts ride on
 
   const terrainAt = (x: number, z: number): number => cur.world.landHeight(x, z, shown.y + 2);
   const anim = new BikeAnimator(terrainAt);
-  const ghostAnim = new BikeAnimator(terrainAt);
+  const ghosts = new Ghosts(terrainAt, $('names'));
+  scene.add(ghosts.group);
   const sound = new Sound();
   sound.setVolume(settings.volume, settings.engine, settings.musicOn ? settings.music : 0, settings.effects);
   const quests = loadQuests((n) => wallet.gain(n));
@@ -159,7 +159,7 @@ async function boot(): Promise<void> {
       sun.shadow.map = null;
     }
     if (cur) cur.view.shadows(l.shadow > 512);
-    loadGhost();
+    loadGhosts();
     CAMERA.shake = settings.shake ? 1 : 0;
     sound.setVolume(settings.volume, settings.engine, settings.musicOn ? settings.music : 0, settings.effects);
     resize();
@@ -199,6 +199,7 @@ async function boot(): Promise<void> {
   let touching = false;
   const showHints = (): void => {
     keys.innerHTML = menu.hints();
+    menu.device();
     keys.classList.remove('faded');
     hintTime = 14;
     touching = input.device === 'touch';
@@ -243,9 +244,8 @@ async function boot(): Promise<void> {
     recorder.reset();
     recorder.tick(0, sim.s);
     presses.reset();
-    over = 0;
-    loadGhost();
-    ghostAnim.reset();
+    over = since = 0;
+    loadGhosts();
     acc = 0;
     anim.reset();
     chase.reset();
@@ -260,10 +260,33 @@ async function boot(): Promise<void> {
     resetRun();
     if (!riding) play();
   };
-  const loadGhost = (): void => {
+  /** Your best run and everyone picked on the leaderboard. Whoever still has to be fetched joins in when they arrive. */
+  const loadGhosts = (): void => {
     if (!cur) return;
-    const mine = rivalRun && mapKey(rivalRun.spec) === mapKey(cur.spec) ? rivalRun.ghost : resultOf(cur.spec)?.ghost;
-    ghost = settings.ghost && mine ? new Ghost(mine) : null;
+    const list: Rival[] = [];
+    const mine = resultOf(cur.spec)?.ghost;
+    if (settings.ghost && mine) list.push({ name: settings.name, ghost: new Ghost(mine), mine: true });
+    for (const p of picksOn(cur.spec)) {
+      if (p.me && mine) continue; // already there
+      const g = runs.get(p.id);
+      if (g) list.push({ name: p.name, ghost: g, mine: !!p.me });
+      else void fetchRun(cur.spec, p);
+    }
+    ghosts.set(list);
+  };
+  const fetchRun = async (spec: MapSpec, p: Pick): Promise<void> => {
+    if (fetching.has(p.id)) return;
+    fetching.add(p.id);
+    try {
+      const g = new Ghost((await ghostOf(p.id)).ghost);
+      if (g.length < 2) return;
+      runs.set(p.id, g);
+      if (cur && mapKey(spec) === mapKey(cur.spec)) loadGhosts();
+    } catch {
+      // Not to be had right now; the next run asks again.
+    } finally {
+      fetching.delete(p.id);
+    }
   };
   /** What the little bike on the map picture rides: your best run, or else the road. Where there is no road, that's yours to find. */
   const lineOf = (): Line | null => {
@@ -293,6 +316,7 @@ async function boot(): Promise<void> {
   };
   /** Build a map in the background, then swap it in. */
   const choose = async (spec: MapSpec): Promise<void> => {
+    if (film) endFilm();
     ready = false;
     turned = 0;
     history.replaceState(null, '', location.pathname + location.search + (spec.day === today() ? '' : mapHash(spec)));
@@ -338,8 +362,97 @@ async function boot(): Promise<void> {
     cur.view.update(cur.map.spawn.x, cur.map.spawn.z, density, reach);
     renderer.compile(scene, chase.camera);
     ready = true;
-    if (import.meta.env.DEV) Object.assign(window, { game: { cur, sim: cur.sim, world: cur.world, input, chase, anim, renderer, settings, play, pause, restart, choose, stats, clock, levels: () => auto, scene, rival: () => [rival.mesh.visible, rivalLook.value, rival.mesh.position.z, ghost?.length], bike, rivalMesh: rival.mesh, rivalLook, presses, wallet, outfit, crate, air, sound, dress } });
+    if (import.meta.env.DEV) Object.assign(window, { game: { cur, sim: cur.sim, world: cur.world, input, chase, anim, renderer, settings, play, pause, restart, choose, stats, clock, levels: () => auto, scene, ghosts, film: () => film, bike, presses, wallet, outfit, crate, air, sound, dress } });
     menu.refresh(spec);
+  };
+  // --- Watching a run from the leaderboard ---
+  interface Film { spec: MapSpec; ghost: Ghost; at: number; end: number; playing: boolean; up: boolean }
+  let film: Film | null = null;
+  const bar = new FilmBar({ toggle: () => toggleFilm(), seek: (k) => film && seek(k * film.end), close: () => endFilm() });
+  const showRun = async (spec: MapSpec, row: Row): Promise<void> => {
+    const g = runs.get(row.id) ?? new Ghost((await ghostOf(row.id)).ghost);
+    if (g.length < 2) throw new Error('Nothing to watch');
+    runs.set(row.id, g);
+    if (mapKey(spec) !== mapKey(cur.spec)) await choose(spec);
+    // Gone somewhere else while it loaded
+    if (!menu.open || menu.page !== 'board' || !ready || mapKey(spec) !== mapKey(cur.spec)) return;
+    sound.start();
+    resetRun();
+    ghosts.hide();
+    const [bikeColour, trim, kit, helmet] = row.paint.split(',');
+    dress(row.me || !helmet ? undefined : wornLike({ bike: bikeColour, trim, kit, helmet }));
+    film = { spec, ghost: g, at: 0, end: Math.min(row.ticks, (g.length - 1) * 6), playing: true, up: false };
+    shown.copy(prev);
+    seek(0);
+    parked = 0;
+    menu.hide();
+    sound.feel('ride');
+    bar.open(row.me ? 'Your run' : row.name, timeText(row.ticks), input.style);
+  };
+  const seek = (ticks: number): void => {
+    if (!film) return;
+    film.at = clamp(ticks, 0, film.end);
+    film.ghost.sample(film.at, shown);
+    film.up = !shown.grounded;
+    // What was smashed later is whole again.
+    cur.world.reset();
+    cur.view.restoreLoose();
+    cur.debris.clear();
+    anim.reset();
+    chase.reset();
+    skids.clear();
+    post.cut();
+  };
+  const jumpBy = (secs: number): void => film ? seek(film.at + secs / DT) : undefined;
+  const toggleFilm = (): void => {
+    if (!film) return;
+    sound.ui('tap');
+    if (film.at >= film.end) seek(0), (film.playing = true);
+    else film.playing = !film.playing;
+  };
+  const endFilm = (): void => {
+    if (!film) return;
+    const { spec } = film;
+    film = null;
+    bar.close();
+    sound.lift(false);
+    resetRun();
+    dress();
+    sound.feel('menu');
+    menu.returnTo(spec);
+  };
+  /** One drawn frame of a replay. A recording has places and speeds in it, so what they set off is worked out again. */
+  const roll = (dt: number): void => {
+    const f = film!;
+    if (f.playing) f.at = Math.min(f.end, f.at + dt / DT);
+    if (f.at >= f.end) f.playing = false;
+    f.ghost.sample(f.at, shown);
+    if (f.playing) {
+      const up = !shown.grounded;
+      if (up && !f.up) {
+        anim.jumped();
+        sound.play('land', 0.2, 1.5);
+      } else if (!up && f.up) {
+        anim.landed(8);
+        sound.play('land', 0.5);
+      }
+      f.up = up;
+      const { world, view, debris, map: field } = cur;
+      world.gather(shown.x, shown.z, 2.5);
+      for (let k = 0; k < world.nearCount; k++) {
+        const i = world.near[k];
+        const o = field.obstacles[i];
+        if (!o.breakable || shown.y > o.y + o.hy || shown.y + 1.6 < o.y - o.hy) continue;
+        const [s, c] = [Math.sin(o.yaw), Math.cos(o.yaw)];
+        const [dx, dz] = [shown.x - o.x, shown.z - o.z];
+        if (Math.abs(dx * c - dz * s) > o.hx + 0.6 || Math.abs(dx * s + dz * c) > o.hz + 0.9) continue;
+        world.broken[i] = 1;
+        view.hideLoose(i);
+        debris.shatter(o, shown.vx, shown.vz);
+        sound.play('wood', 0.7);
+      }
+    }
+    bar.update(f.at / f.end, timeText(Math.round(f.at)), f.playing);
   };
   const leave = (): void => {
     resetRun();
@@ -389,16 +502,17 @@ async function boot(): Promise<void> {
       changed: applySettings,
       choose: (spec) => void choose(spec),
       picture: (spec) => loader.picture(spec),
-      race: async (spec, id) => {
-        const g = await ghostOf(id);
-        rivalRun = { spec, ...g };
-        settings.ghost = true;
-        saveSettings(settings);
-        if (mapKey(spec) !== mapKey(cur.spec)) await choose(spec);
-        loadGhost();
-        showBest();
+      toggleGhost: (spec, row) => {
+        let now: 'on' | 'off' | 'full';
+        if (row.me && resultOf(spec)?.ghost) {
+          settings.ghost = !settings.ghost;
+          saveSettings(settings);
+          now = settings.ghost ? 'on' : 'off';
+        } else now = togglePick(spec, { id: row.id, name: row.name, ...(row.me ? { me: true } : {}) });
+        if (cur && mapKey(spec) === mapKey(cur.spec)) loadGhosts();
+        return now;
       },
-      rival: () => (rivalRun && cur && mapKey(rivalRun.spec) === mapKey(cur.spec) ? rivalRun.name : ''),
+      watch: showRun,
       current: () => (ready ? { spec: cur.spec, preview: cur.built.preview, start: cur.map.spawn, goal: cur.map.goal, bike: cur.sim.s, roadTicks: cur.roadTicks, line: lineOf() } : null),
     },
     parseHash(location.hash) ?? dailySpec(today()),
@@ -415,10 +529,12 @@ async function boot(): Promise<void> {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
+    if (document.hidden && film) film.playing = false;
     quests.flush();
     sound.sleep(document.hidden);
   });
   input.onAction = (a: Action): void => {
+    if (film) return a === 'restart' ? seek(0) : a === 'pause' ? toggleFilm() : undefined;
     if (a === 'restart') restart();
     else if (a === 'recentre') chase.recentre();
     else if (riding) pause();
@@ -447,6 +563,7 @@ async function boot(): Promise<void> {
     if (input.capture || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
     const bound = ACTIONS.some((a) => settings.bindings.keys[a].includes(e.code));
+    if (film && !bound && filmKey(e.code)) return e.preventDefault();
     if (e.code === 'Escape' && riding) pause();
     else if (menu.open && !(typing && e.code !== 'Escape') && !bound && menu.key(e.code)) e.preventDefault();
     else if (e.code === 'KeyM' && !typing && !bound) menu.toggleMusic();
@@ -454,16 +571,52 @@ async function boot(): Promise<void> {
     else if (e.code === 'Backquote' || e.code === 'F8') debug.hidden = !debug.hidden;
   });
 
+  // --- Replays ---
+  const outOfMenu = input.onMenu;
+  input.onMenu = (m): void => {
+    if (!film) return outOfMenu(m);
+    if (m === 'ok') toggleFilm();
+    else if (m === 'back') {
+      sound.ui('back');
+      endFilm();
+    } else if (m === 'left' || m === 'right') jumpBy(m === 'left' ? -3 : 3);
+    else if (m === 'tabLeft' || m === 'tabRight') jumpBy(m === 'tabLeft' ? -10 : 10);
+  };
+  /** Space is a key you ride with, but not while you watch. */
+  addEventListener('keydown', (e) => {
+    if (film && e.code === 'Space' && !e.repeat) {
+      e.preventDefault();
+      toggleFilm();
+    }
+  });
+  const filmKey = (code: string): boolean => {
+    if (code === 'Escape') endFilm();
+    else if (code === 'ArrowLeft') jumpBy(-3);
+    else if (code === 'ArrowRight') jumpBy(3);
+    else return false;
+    return true;
+  };
+  canvas.addEventListener('pointermove', (e) => {
+    if (film && e.buttons & 1) chase.look(-e.movementX * 0.006, e.movementY * 0.004);
+  });
+
   // --- Quests ---
   const toast = $('toast');
+  const tell = (html: string): void => {
+    toast.innerHTML = html;
+    toast.classList.remove('pop');
+    void toast.offsetWidth;
+    toast.classList.add('pop');
+  };
   const did = (deed: Deed, n = 1): void => {
     for (const q of quests.add(deed, n)) {
-      toast.innerHTML = `<b>${q.text}</b><span>${BOLT}${q.pay} on the pit board</span>`;
-      toast.classList.remove('pop');
-      void toast.offsetWidth;
-      toast.classList.add('pop');
+      tell(`<b>${q.text}</b><span>${BOLT}${q.pay} on the pit board</span>`);
       sound.ui('done');
     }
+  };
+  input.onShaky = () => {
+    saveSettings(settings);
+    tell('<b>Vibration is off</b><span>It was disconnecting your controller</span>');
   };
   /** Things that add up while you ride. */
   const count = (dt: number): void => {
@@ -499,8 +652,7 @@ async function boot(): Promise<void> {
   const bestLine = $('best');
   const showBest = (): void => {
     const r = resultOf(cur.spec);
-    const rivalled = rivalRun && mapKey(rivalRun.spec) === mapKey(cur.spec) ? rivalRun : null;
-    bestLine.textContent = rivalled ? `${rivalled.name} ${timeText(rivalled.ticks)}` : r ? `Best ${timeText(r.times[0])}` : `${wayName(cur.spec)} ${timeText(cur.roadTicks)}`;
+    bestLine.textContent = r ? `Best ${timeText(r.times[0])}` : `${wayName(cur.spec)} ${timeText(cur.roadTicks)}`;
   };
   const NAMES = ['', '', 'Double ', 'Triple ', 'Quad '];
 
@@ -689,7 +841,7 @@ async function boot(): Promise<void> {
     const x = s.x + r.x * c + r.z * n;
     const z = s.z - r.x * n + r.z * c;
     const y = anim.rootY + r.y;
-    const pushing = s.grounded && (tickInput.throttle > 0 || s.sliding) && s.speed > 3;
+    const pushing = s.grounded && (film || tickInput.throttle > 0 || s.sliding) && s.speed > 3;
     const plain = wallet.data.worn.trail === 'trail.dirt';
     // Always a tyre line on the ground, wide and dark where the back end slides.
     const on = terrainAt(x, z);
@@ -748,14 +900,17 @@ async function boot(): Promise<void> {
     stats.sim += performance.now() - t0;
     // Water or a crash ends the run: a moment to see it, then straight back to the start.
     if (riding && !sim.finished && (sim.drowned || sim.wrecked) && (over += dt) > (sim.drowned ? 0.6 : 0.95)) resetRun();
-    shown.blend(prev, sim.s, riding ? acc / DT : 1);
+    if (film) roll(dt);
+    else shown.blend(prev, sim.s, riding ? acc / DT : 1);
 
-    const boxes = !riding && menu.page === 'boxes';
-    const home = !riding && menu.page !== 'pause' && !sim.running;
+    const outside = riding || film !== null; // the menu is out of the way
+    const moving = riding || film?.playing === true;
+    const boxes = !outside && menu.page === 'boxes';
+    const home = !outside && menu.page !== 'pause' && !sim.running;
     wind.value += dt;
-    anim.update(shown, riding || home ? dt : 0);
+    anim.update(shown, moving || home ? dt : 0);
     anim.apply(bike.bones);
-    outfit.update(wind.value, dt, riding ? shown.speed : 0);
+    outfit.update(wind.value, dt, moving ? shown.speed : 0);
     bike.mesh.visible = !boxes;
     if ((crate.group.visible = boxes)) {
       crate.group.position.set(shown.x, shown.y, shown.z);
@@ -770,31 +925,29 @@ async function boot(): Promise<void> {
         smoke(dt);
       }
     }
-    // The ghost runs on the same clock as you, and fades out when you share the same spot.
-    const chasing = ghost !== null && riding && sim.running;
-    if (chasing) {
-      const at = sim.clock - 1 + acc / DT;
-      ghost!.sample(at, ghostState);
-      const d = Math.hypot(ghostState.x - shown.x, ghostState.z - shown.z);
-      rivalLook.value = 0.92 * clamp((d - 1) / 4, 0, 1);
-      ghostAnim.update(ghostState, dt);
-      ghostAnim.apply(rival.bones);
-      rival.mesh.position.set(ghostState.x, ghostAnim.rootY, ghostState.z);
-      rival.mesh.rotation.y = ghostState.heading;
-      rival.mesh.visible = rivalLook.value > 0.02 && at < ghost!.length * 6 + 90;
-    } else rival.mesh.visible = false;
-
     // In the menu the bike is parked facing you, with the map stretching out behind it.
     // Side on when there is something behind it to see.
     const garage = home && menu.page === 'garage';
-    parked += ((home ? (garage && looking === 'boost' ? 1.75 : 2.5) + Math.sin(wind.value * 0.15) * 0.3 + turned : 0) - parked) * (1 - Math.exp(-(riding ? 9 : 7) * dt));
+    if (garage) turned += input.turn * 3.6 * dt;
+    // However often it went round, it never has to unwind.
+    const round = (a: number): number => Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+    const spare = round(turned);
+    turned -= spare;
+    parked -= home ? spare : round(parked);
+    parked += ((home ? (garage && looking === 'boost' ? 1.75 : 2.5) + Math.sin(wind.value * 0.15) * 0.3 + turned : 0) - parked) * (1 - Math.exp(-(outside ? 9 : 7) * dt));
     if (!home && Math.abs(parked) < 0.001) parked = 0;
     bike.mesh.rotation.y = shown.heading + parked;
-    if (riding) chase.look(input.lookX, input.lookY);
+    if (outside) chase.look(input.lookX, input.lookY);
     input.lookX = input.lookY = 0;
     chase.update(shown, dt, terrainAt, 0);
+    // Ghosts run on the same clock as you, and set off when you do.
+    if (riding && sim.clock > 0) {
+      const live = sim.running && sim.s.crash === 0;
+      if (!live) since += dt / DT;
+      ghosts.update(sim.clock - 1 + (live ? acc / DT : since), dt, shown, chase.camera, cur.world);
+    } else ghosts.hide();
     // Keep the bike clear of the menu.
-    const aside = !riding && !boxes && innerWidth > 900 ? 0.19 : 0;
+    const aside = !outside && !boxes && innerWidth > 900 ? 0.19 : 0;
     const up = boxes ? 0.13 : 0;
     if (Math.abs(shift - aside) + Math.abs(raise - up) > 0.0005) {
       const k = 1 - Math.exp(-7 * dt);
@@ -807,23 +960,23 @@ async function boot(): Promise<void> {
 
     sun.target.position.set(shown.x + Math.sin(shown.heading) * 22, shown.y, shown.z + Math.cos(shown.heading) * 22);
     sun.position.copy(sun.target.position).addScaledVector(LIGHT, 130);
-    if (riding) {
+    if (moving) {
       trail(dt);
-      count(dt);
       sound.lift(shown.boosting === 1);
     }
+    if (riding) count(dt);
     if ((sample.mesh.visible = garage)) showOff(dt);
-    dust.update(riding || boxes || home ? dt : 0);
-    debris.update(riding ? dt : 0);
+    dust.update(moving || boxes || home ? dt : 0);
+    debris.update(moving ? dt : 0);
     view.update(shown.x, shown.z, density, reach);
     air.update(chase.camera, density);
 
     renderer.info.reset();
-    if (usePost) post.render(scene, chase.camera, riding && settings.motionBlur ? clamp((Math.abs(shown.speed) - 6) / 20, 0, 1) : 0, raw, riding ? clamp(shown.speed / 50, 0, 1) : 0);
+    if (usePost) post.render(scene, chase.camera, moving && settings.motionBlur ? clamp((Math.abs(shown.speed) - 6) / 20, 0, 1) : 0, raw, moving ? clamp(shown.speed / 50, 0, 1) : 0);
     else renderer.render(scene, chase.camera);
     if (riding) {
       gauges.update(dt, innerWidth, innerHeight, shown.boost, shown.boosting, touching);
-      gauges.steer(shown.x, shown.z, shown.heading, field.goal, rival.mesh.visible ? rival.mesh.position : null);
+      gauges.steer(shown.x, shown.z, shown.heading, field.goal, ghosts.spots);
       renderer.autoClear = false;
       renderer.render(gauges.scene, gauges.camera);
       renderer.autoClear = true;
@@ -840,7 +993,8 @@ async function boot(): Promise<void> {
       goalTag.hidden = sim.finished;
       goalTag.style.transform = `translate(${gx.toFixed(1)}px, ${gy.toFixed(1)}px)`;
       if (sim.clock !== lastClock) clockText.textContent = timeText((lastClock = sim.clock));
-    } else sound.engine?.update(dt, 0, 0, false, false, 0, false);
+    } else if (film?.playing) sound.engine?.update(dt, Math.abs(shown.speed), 1, !shown.grounded, shown.boosting === 1, shown.drift, true);
+    else sound.engine?.update(dt, 0, 0, false, false, 0, false);
 
     // The rest of the page text changes a few times a second at most.
     slowTick += dt;
@@ -850,7 +1004,7 @@ async function boot(): Promise<void> {
       if (k !== lastKmh) kmh.textContent = String((lastKmh = k));
       const left = Math.round(Math.hypot(field.goal.x - shown.x, field.goal.z - shown.z));
       if (left !== lastGoal) goalDist.textContent = `${(lastGoal = left)} m`;
-      sound.wind(riding ? Math.abs(shown.speed) : 0);
+      sound.wind(moving ? Math.abs(shown.speed) : 0);
       if (riding && hintTime > 0 && (hintTime -= 0.1) <= 0) keys.classList.add('faded');
     }
 

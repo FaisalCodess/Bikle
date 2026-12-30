@@ -3,12 +3,14 @@ import { HALF } from '../gen/map';
 import { ACTIONS, ACTION_NAMES, defaultBindings, keyName, padIcon, refuseKey, stickIcon, type Action } from '../input/bindings';
 import { GAME } from '../name';
 import type { Input, MenuMove } from '../input/input';
-import { board, type Board } from '../online';
+import { board, type Board, type Row } from '../online';
 import { PAINT, saveSettings, type Settings } from '../settings';
 import { DT } from '../sim/tuning';
 import type { UiName } from '../audio/ui';
 import type { Quests } from '../quests';
 import { isSaved, resultOf, savedMaps, toggleSaved } from '../store';
+import { MOST, isPicked, picksOn } from '../rivals';
+import { icon } from './icons';
 import { PitBoard, countdown } from './pit';
 import { BOLT, Shop, type ShopHooks } from './shop';
 import { trace, type Line } from './trace';
@@ -16,7 +18,6 @@ import { trace, type Line } from './trace';
 const wheel = '<svg viewBox="0 0 44 44" aria-hidden="true"><g fill="none" stroke="#ffb534"><circle cx="22" cy="22" r="16.5" stroke-width="8"/><path d="M22 22L22 8M22 22l12 7M22 22l-12 7" stroke-width="3"/></g><circle cx="22" cy="22" r="3.6" fill="#ffb534"/></svg>';
 // The wheel is the dot on the i.
 const LOGO = `<span class="logo">B<span class="i">\u0131${wheel}</span>kle</span>`;
-const icon = (d: string): string => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
 const ICONS = {
   day: icon('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
   dice: icon('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" stroke-width="3"/>'),
@@ -34,8 +35,10 @@ const ICONS = {
   mark: icon('<path d="M6.500 3.500h11v17L12 16l-5.500 4.500z"/>'),
   next: icon('<path d="M9.500 5.500L16 12l-6.500 6.500"/>'),
   full: icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  film: icon('<rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M10.300 9.200v5.600l4.600-2.800z" fill="currentColor"/>'),
   flag: icon('<path d="M5 21V4M5 4.500h14l-3 4.500 3 4.500H5"/>'),
   bars: '<svg class="ico eq" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="4" height="16" rx="1.500"/><rect x="10" y="4" width="4" height="16" rx="1.500"/><rect x="17" y="4" width="4" height="16" rx="1.500"/><path d="M3 21L21 3" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg>',
+  home: icon('<path d="M3.500 11.500L12 4l8.500 7.500M6 9.500V20h12V9.500M10 20v-5.500h4V20"/>'),
   map: icon('<path d="M3.500 6.500l5.500-2.500 6 2.500 5.500-2.500v13.500L15 20l-6-2.500L3.500 20zM9 4v13.500M15 6.500V20"/>'),
 };
 
@@ -54,10 +57,10 @@ export interface MenuHooks extends ShopHooks {
   picture(spec: MapSpec): Promise<Uint8ClampedArray>;
   /** The map on screen, or null while one is being built. */
   current(): { spec: MapSpec; preview: Uint8ClampedArray; start: Spot; goal: Spot; bike: Spot & { heading: number }; roadTicks: number; line: Line | null } | null;
-  /** Ride against somebody from the leaderboard. */
-  race(spec: MapSpec, id: number): Promise<void>;
-  /** Whose ghost is out there, if it isn't your own. */
-  rival(): string;
+  /** Puts the ghost of a run on its map, or takes it away again. 'full' if there is no room for another. */
+  toggleGhost(spec: MapSpec, row: Row): 'on' | 'off' | 'full';
+  /** Shows a run from the leaderboard from start to finish. */
+  watch(spec: MapSpec, row: Row): Promise<void>;
 }
 interface Spot { x: number; z: number }
 export type Page = 'none' | 'home' | 'pause' | 'settings' | 'board' | 'garage' | 'boxes';
@@ -105,6 +108,9 @@ export class Menu {
   private readonly corner = document.getElementById('tools')!;
   private readonly pit: PitBoard;
 
+  /** The button marked as the one the controller is on. */
+  private here: Element | null = null;
+
   constructor(private readonly settings: Settings, private readonly input: Input, private readonly hooks: MenuHooks, private spec: MapSpec) {
     this.shown = spec;
     this.shop = new Shop(this, hooks, ICONS);
@@ -112,6 +118,7 @@ export class Menu {
     this.brand.innerHTML = `<button data-snd="none" aria-label="${GAME}: main menu">${LOGO}<em>${ICONS.back}Main menu</em></button>`;
     this.brand.querySelector('button')!.addEventListener('click', () => this.goHome());
     this.listen();
+    document.addEventListener('focusin', () => this.mark());
     input.onMenu = (m) => this.move(m);
     setInterval(() => this.clock(), 1000);
     const { corner } = this;
@@ -191,6 +198,7 @@ export class Menu {
     if (page === 'home') this.pit.draw();
     else this.root.classList.remove('pit-up');
     this.numbers();
+    queueMicrotask(() => this.settle());
   }
 
   /** The buttons in the top corner. */
@@ -290,6 +298,7 @@ export class Menu {
 
   focus(selector: string): void {
     this.sheet.querySelector<HTMLElement>(selector)?.focus({ focusVisible: this.input.device === 'pad' } as FocusOptions);
+    this.mark();
   }
 
   // --- Home ---
@@ -303,7 +312,7 @@ export class Menu {
     const tab = this.shelf ? 2 : daily ? 0 : 1;
     const best = resultOf(spec);
     const c = this.hooks.current();
-    this.render('home', `<nav class="tabs" style="--from:${this.tab};--to:${tab}"><i class="knob"></i><button data-a="daily" aria-pressed="${tab === 0}">${ICONS.day}Daily</button><button data-a="random" aria-pressed="${tab === 1}">${ICONS.dice}Random</button><button data-a="saved" aria-pressed="${tab === 2}">${ICONS.mark}Saved</button></nav>
+    this.render('home', `<nav class="tabs" style="--from:${this.tab};--to:${tab}"><i class="knob"></i>${this.padKey(4)}<button data-a="daily" aria-pressed="${tab === 0}">${ICONS.day}Daily</button><button data-a="random" aria-pressed="${tab === 1}">${ICONS.dice}Random</button><button data-a="saved" aria-pressed="${tab === 2}">${ICONS.mark}Saved</button>${this.padKey(5)}</nav>
       <div class="body">${this.shelf ? '<div class="shelf"></div>' : `
         ${daily ? '' : `<form class="pick"><input name="seed" aria-label="Map number or any word" maxlength="40" autocomplete="off" spellcheck="false" value="${spec.seed}"><button type="button" data-a="new">${ICONS.dice}New map<kbd>N</kbd></button></form>`}
         <div class="picture${ready ? '' : ' busy'}">
@@ -440,10 +449,10 @@ export class Menu {
   private times(): string {
     const r = resultOf(this.spec);
     const c = this.hooks.current();
-    const rival = this.hooks.rival();
+    const others = picksOn(this.spec).filter((p) => !p.me).length;
     return `<dl><div><dt>Your best</dt><dd>${r ? timeText(r.times[0]) : 'None yet'}</dd></div>
       <div><dt>${wayName(this.spec)}</dt><dd>${c ? timeText(c.roadTicks) : '…'}</dd></div>
-      ${rival ? `<div><dt>Racing</dt><dd>${esc(rival)}</dd></div>` : ''}</dl>`;
+      ${others ? `<div><dt>Ghosts</dt><dd>${others}</dd></div>` : ''}</dl>`;
   }
 
   /** The map picture, with the start, the goal and (when paused) where you are. */
@@ -529,20 +538,33 @@ export class Menu {
     this.render('pause', `<header class="bar"><h2>Paused</h2></header><div class="body">
         <div class="picture"><div class="frame"><canvas class="pic" width="640" height="640" role="img" aria-label="Where you are on the map"></canvas></div>${spec.day ? plate(spec.day) : ''}<div class="plaque"><h2>${mapName(spec.seed)}</h2></div></div>
         ${this.times()}
-        <label class="opt">Ride against ${this.hooks.rival() ? esc(this.hooks.rival()) : 'your best run'}<input type="checkbox" data-a="ghost" ${this.settings.ghost ? 'checked' : ''}></label>
+        <label class="opt">Ride against your best run<input type="checkbox" data-a="ghost" ${this.settings.ghost ? 'checked' : ''}></label>
       </div><footer class="foot">
         <button class="btn main" data-a="play">${ICONS.play}Ride on</button>
         <button class="btn" data-a="restart">${ICONS.again}Restart</button><button class="btn" data-a="home">${ICONS.map}Change map</button>
+        <button class="btn wide" data-a="menu" data-snd="none">${ICONS.home}Main menu</button>
       </footer>`);
     this.draw();
     this.on('play', () => this.hooks.play());
     this.on('restart', () => this.hooks.restart());
     this.on('home', () => this.hooks.leave());
+    this.on('menu', () => this.goHome());
     this.sheet.querySelector('[data-a=ghost]')!.addEventListener('change', (e) => {
       this.settings.ghost = (e.target as HTMLInputElement).checked;
       this.save();
     });
     this.focus('.main');
+  }
+
+  /** Back to the leaderboard after a replay. */
+  returnTo(spec: MapSpec): void {
+    this.show('home');
+    this.showBoard(spec);
+  }
+
+  /** Is this row's ghost out on the map? Your own best is a setting for every map. */
+  private ghosted(spec: MapSpec, q: Row): boolean {
+    return q.me && resultOf(spec)?.ghost ? this.settings.ghost : isPicked(spec, q.id);
   }
 
   // --- Leaderboard, with every past map ---
@@ -583,7 +605,7 @@ export class Menu {
         <h2>${mapName(spec.seed)}</h2><p>${LAYOUT_NAMES[layoutOf(spec.seed)]}, ${THEME_NAMES[themeOf(spec.seed)].toLowerCase()}</p>
         <p>Your best: <b>${r ? timeText(r.times[0]) : 'none yet'}</b></p>
         <button class="btn main" data-a="go">${ICONS.play}Ride</button></div></div>
-      <ol class="rows"><li class="wait">Loading times…</li></ol>`;
+      <p class="haunts" role="status"></p><ol class="rows"><li class="wait">Loading times…</li></ol>`;
     el.querySelector('[data-a=go]')!.addEventListener('click', () => this.pick(spec));
     void this.hooks.picture(spec).then((p) => el.isConnected && this.shown === spec && paint(el.querySelector('canvas')!, p));
     let b: Board;
@@ -599,13 +621,30 @@ export class Menu {
       rows.innerHTML = '<li class="wait">Nobody has finished this map yet. Be the first.</li>';
       return;
     }
-    rows.innerHTML = b.rows.map((q, i) => `<li class="${q.me ? 'me' : ''}"><b class="n${i < 3 ? ` top${i + 1}` : ''}">${i + 1}</b>${rider(q.paint)}<span>${esc(q.name)}</span><time>${timeText(q.ticks)}</time><button data-g="${q.id}" title="Race this ghost" aria-label="Race ${esc(q.name)}">${ICONS.ghost}Race</button></li>`).join('') + (b.count > b.rows.length ? `<li class="wait">${b.count} riders in total${b.mine ? `, you are number ${b.mine.rank}` : ''}</li>` : '');
+    rows.innerHTML = b.rows.map((q, i) => `<li class="${q.me ? 'me' : ''}"><b class="n${i < 3 ? ` top${i + 1}` : ''}">${i + 1}</b>${rider(q.paint)}<span>${esc(q.name)}</span><time>${timeText(q.ticks)}</time><button class="haunt" data-g="${i}" data-snd="none" aria-pressed="${this.ghosted(spec, q)}" title="Ride against this ghost" aria-label="Ghost of ${esc(q.name)}">${ICONS.ghost}Ghost</button><button data-v="${i}" title="Watch this run" aria-label="Watch the run of ${esc(q.name)}">${ICONS.film}<span>Replay</span></button></li>`).join('') + (b.count > b.rows.length ? `<li class="wait">${b.count} riders in total${b.mine ? `, you are number ${b.mine.rank}` : ''}</li>` : '');
+    const tally = el.querySelector<HTMLElement>('.haunts')!;
+    const count = (full = false): void => {
+      const n = picksOn(spec).length;
+      tally.textContent = full ? `${MOST} ghosts is the most. Turn one off first.` : n ? `${n} of ${MOST} ghosts on this map` : `Pick up to ${MOST} ghosts to ride against`;
+      tally.classList.toggle('full', full);
+    };
+    count();
     rows.querySelectorAll<HTMLElement>('[data-g]').forEach((x) => x.addEventListener('click', () => {
-      x.textContent = 'Loading…';
-      this.hooks.race(spec, Number(x.dataset.g)).then(
-        () => this.show('home'),
-        () => (x.textContent = 'Not available'),
-      );
+      const q = b.rows[Number(x.dataset.g)];
+      const now = this.hooks.toggleGhost(spec, q);
+      this.hooks.sound(now === 'full' ? 'lock' : now);
+      x.setAttribute('aria-pressed', String(this.ghosted(spec, q)));
+      count(now === 'full');
+    }));
+    rows.querySelectorAll<HTMLElement>('[data-v]').forEach((x) => x.addEventListener('click', () => {
+      const text = x.querySelector('span')!;
+      if (x.dataset.busy) return;
+      x.dataset.busy = '1';
+      text.textContent = 'Loading…';
+      this.hooks.watch(spec, b.rows[Number(x.dataset.v)]).then(
+        () => (text.textContent = 'Replay'),
+        () => (text.textContent = 'Not available'),
+      ).finally(() => delete x.dataset.busy);
     }));
   }
 
@@ -616,9 +655,48 @@ export class Menu {
     else this.hooks.choose(spec);
   }
 
+  /** The controller button that does this: L1 and R1 turn to the next tab, Square presses the button it is drawn in. Only seen while a controller is in use. */
+  padKey(button: 2 | 4 | 5): string {
+    return `<i class="lr" data-lr="${button}" aria-hidden="true">${padIcon(button, this.input.style)}</i>`;
+  }
+  /** A controller is always on some button, so you can see where you are. */
+  private settle(): void {
+    const at = document.activeElement;
+    if (this.input.device !== 'pad' || !this.open) return;
+    if (this.root.contains(at) || this.corner.contains(at)) return this.mark();
+    const go = ['.main:not([disabled])', '.tabs [aria-pressed=true]'].find((s) => this.sheet.querySelector(s));
+    this.focus(go ?? '.body button:not([disabled]), .body input, .body select, button:not([disabled])');
+  }
+  /** Show which button that is. */
+  private mark(): void {
+    const at = document.activeElement;
+    if (at === this.here) return;
+    this.here?.classList.remove('here');
+    this.here = this.root.contains(at) || this.corner.contains(at) ? at : null; // never the game itself
+    this.here?.classList.add('here');
+  }
+  /** Another device is in use, or another kind of controller. */
+  device(): void {
+    document.body.classList.toggle('on-pad', this.input.device === 'pad');
+    for (const e of this.sheet.querySelectorAll<HTMLElement>('[data-lr]')) e.innerHTML = padIcon(Number(e.dataset.lr), this.input.style);
+    this.settle();
+  }
+
+  /** L1 and R1: the tab beside the open one, and round again at the end. */
+  private turnTab(by: number): void {
+    const tabs = [...this.sheet.querySelectorAll<HTMLElement>('.tabs button, .slots button, .kinds button')];
+    const open = tabs.findIndex((t) => t.getAttribute('aria-pressed') === 'true');
+    if (open < 0) return;
+    tabs[(open + by + tabs.length) % tabs.length].click();
+    // In the garage, on to what you wear there, so the stick moves through the items at once.
+    if (this.page === 'garage') this.focus('.card[aria-pressed=true]');
+  }
+
   /** Controller: move to the nearest control in that direction. */
   private move(m: MenuMove): void {
     if (!this.open) return;
+    if (m === 'square') return this.sheet.querySelector('[data-lr="2"]')?.closest('button')?.click();
+    if (m === 'tabLeft' || m === 'tabRight') return this.turnTab(m === 'tabLeft' ? -1 : 1);
     const now = document.activeElement as HTMLElement | null;
     if (m === 'back') {
       if (this.page !== 'home' && this.page !== 'pause') this.hooks.sound('back');
@@ -628,7 +706,10 @@ export class Menu {
       return;
     }
     const all = [this.root, this.corner].flatMap((r) => [...r.querySelectorAll<HTMLElement>('button:not([disabled]), input, select')]).filter((e) => e.getClientRects().length > 0);
-    if (!now || !all.includes(now)) return (this.sheet.querySelector<HTMLElement>('.main:not([disabled])') ?? all[0])?.focus({ focusVisible: true } as FocusOptions);
+    if (!now || !all.includes(now)) {
+      (this.sheet.querySelector<HTMLElement>('.main:not([disabled])') ?? all[0])?.focus({ focusVisible: true } as FocusOptions);
+      return this.mark();
+    }
     if (m === 'ok') return now.click();
     if (m === 'left' || m === 'right') {
       const d = m === 'left' ? -1 : 1;
@@ -652,6 +733,7 @@ export class Menu {
     if (best) this.hooks.sound('hover');
     best?.focus({ focusVisible: true } as FocusOptions);
     best?.scrollIntoView({ block: 'nearest' });
+    this.mark();
   }
 
   // --- Settings ---
