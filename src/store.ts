@@ -7,6 +7,7 @@ export interface Result {
   ghost: string;
   at: number; // when it was last ridden
   posted?: number; // best time the leaderboard has
+  by?: string; // whose best run it is and who it is posted for; nobody's yet if a guest rode it
   log?: string; // every press of the best run, so it can be sent again
 }
 const PREFIX = 'bikle.map.';
@@ -26,11 +27,11 @@ export function resultOf(spec: MapSpec): Result | null {
 }
 
 /** Adds a finished run. Returns the previous best, or 0 if this is the first. */
-export function addRun(spec: MapSpec, ticks: number, ghost: () => string, log: () => string = () => ''): number {
+export function addRun(spec: MapSpec, ticks: number, ghost: () => string, log: () => string = () => '', by = ''): number {
   const old = resultOf(spec);
   const before = old?.times[0] ?? 0;
-  const r: Result = { times: [...(old?.times ?? []), ticks].sort((a, b) => a - b).slice(0, 10), tries: (old?.tries ?? 0) + 1, ghost: old?.ghost ?? '', at: Date.now(), posted: old?.posted, log: old?.log };
-  if (!before || ticks < before) (r.ghost = ghost()), (r.log = log());
+  const r: Result = { times: [...(old?.times ?? []), ticks].sort((a, b) => a - b).slice(0, 10), tries: (old?.tries ?? 0) + 1, ghost: old?.ghost ?? '', at: Date.now(), posted: old?.posted, by: old?.by, log: old?.log };
+  if (!before || ticks < before) (r.ghost = ghost()), (r.log = log()), (r.by = by || undefined);
   write(PREFIX + mapKey(spec), r);
   return before;
 }
@@ -64,9 +65,9 @@ export function toggleSaved(spec: MapSpec): boolean {
 }
 
 /** Remember what the leaderboard has, so slower runs aren't sent. */
-export function markPosted(spec: MapSpec, ticks: number): void {
+export function markPosted(spec: MapSpec, ticks: number, by: string): void {
   const r = resultOf(spec);
-  if (r) write(PREFIX + mapKey(spec), { ...r, posted: ticks });
+  if (r) write(PREFIX + mapKey(spec), { ...r, posted: ticks, by });
 }
 
 /** The leaderboard doesn't take that run: no use sending it again. */

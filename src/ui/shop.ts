@@ -1,6 +1,7 @@
 import { DEALS, priceText, type Deal } from '../deals';
 import { stickIcon } from '../input/bindings';
-import { BOX, BOXES, ITEMS, RARITIES, RARITY_COLOUR, SLOTS, SLOT_NAMES, itemOf, type BoxKind, type Item, type Rarity, type Slot } from '../items';
+import type { Account } from '../account';
+import { BOX, BOXES, ITEMS, RARITIES, RARITY_COLOUR, SLOTS, SLOT_NAMES, itemOf, type BoxKind, type Drop, type Item, type Rarity, type Slot } from '../items';
 import { today } from '../gen/spec';
 import { PRICE, wares } from '../market';
 import { hush, pay, pending } from '../pay';
@@ -23,6 +24,9 @@ export interface Shell {
   on(name: string, f: () => void): void;
   focus(selector: string): void;
   show(): void;
+  /** Is somebody logged in? */
+  readonly member: boolean;
+  login(why?: string, then?: () => void): void;
   /** Which device is in use. */
   readonly using: 'keyboard' | 'pad' | 'touch';
   sound(name: UiName, rate?: number): void;
@@ -35,6 +39,7 @@ export interface Shell {
 }
 export interface ShopHooks {
   wallet: Wallet;
+  account: Account;
   /** Put what you wear on the bike in the menu. */
   dress(): void;
   /** The shop, the box store and the garage in 3D. Built when it is first asked for. */
@@ -59,6 +64,8 @@ const pile = (d: Deal): string => `<div class="pile" aria-hidden="true">${Array.
 const chip = (i: Item): string => `<i class="rar" style="--r:${RARITY_COLOUR[i.rarity]}">${title(i.rarity)}</i>`;
 const title = (s: string): string => s[0].toUpperCase() + s.slice(1);
 
+/** What went wrong on the way to the server. */
+const why = (e: unknown): string => (e instanceof TypeError || (e as Error).name === 'TimeoutError' ? 'The server can’t be reached. Try again in a moment.' : (e as Error).message);
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** Pages that are a place you stand in, not a window. */
@@ -351,16 +358,26 @@ export class Shop {
         ${sale || own ? `<p class="cost">${own ? '<b class="stamp">Yours</b>' : `${BOLT}<b>${price.toLocaleString()}</b>`}</p>` : ''}
         ${own ? `<button class="btn main" data-a="take" data-snd="on" ${on ? 'disabled' : ''}>${on ? (i.slot === 'model' ? 'You ride this one' : 'On your bike') : 'Put it on'}</button>`
           : !sale ? `<button class="btn main" data-a="find">${icons.box}Find it in a box</button>`
+          : !menu.member ? `<button class="btn main" data-a="enter">Log in to buy</button>`
           : short > 0 ? `<button class="btn main" data-a="more">${BOLT}Get more Bikles</button><p class="short">${short.toLocaleString()} more to buy this</p>`
           : `<button class="btn main" data-a="take" data-snd="none">Buy</button>`}
         <footer><button data-step="-1" data-snd="tab" aria-label="Previous">${menu.padKey(4)}${icons.back}</button><span>${at + 1} / ${items.length}</span><button data-step="1" data-snd="tab" aria-label="Next">${icons.next}${menu.padKey(5)}</button></footer></article>
       <nav class="exits"><button class="btn" data-a="back">${icons.back}${from === 'shop' ? 'Shop' : 'Back'}</button><i class="lr">${stickIcon('R')}Turn the bike</i></nav>`);
     room.wear(wallet.data.worn, i);
-    menu.on('take', () => {
+    menu.on('enter', () => menu.login('', () => this.showWare(items, at, from)));
+    menu.on('take', async () => {
       if (wallet.owned.has(i.id)) {
         wallet.wear(i.id);
       } else {
-        if (!wallet.take(i.id)) return;
+        const b = menu.sheet.querySelector<HTMLButtonElement>('[data-a=take]')!;
+        b.disabled = true;
+        try {
+          await this.hooks.account.buy(i.id);
+        } catch (e) {
+          if (b.isConnected) (b.disabled = false), (b.textContent = why(e));
+          return;
+        }
+        if (!b.isConnected) return;
         menu.sound('coins');
         menu.counted();
         room.cheer();
@@ -423,6 +440,7 @@ export class Shop {
   }
   private async buy(d: Deal): Promise<void> {
     if (this.paying) return;
+    if (!this.menu.member) return this.menu.login('', () => this.showDeals());
     this.paying = true;
     const how = await pay(d);
     this.paying = false;
@@ -461,8 +479,8 @@ export class Shop {
   }
 
   /** The box store: one box on show, what may be in it, and what it costs. */
-  showBoxes(kind = this.kind): void {
-    if (this.door('Boxes', () => this.showBoxes(kind))) return;
+  showBoxes(kind = this.kind, note = ''): void {
+    if (this.door('Boxes', () => this.showBoxes(kind, note))) return;
     this.kind = kind;
     const { menu, icons } = this;
     const { wallet } = this.hooks;
@@ -471,7 +489,9 @@ export class Shop {
     const cost = (k: BoxKind): string => (wallet.chests(k) ? `${wallet.chests(k)} to open` : wallet.price(k) ? `${BOLT}${wallet.price(k)}` : 'Free');
     const room = this.enter('boxes', 'boxes', `<h2 class="neon sky" data-pin="store">Boxes</h2>${this.odds(kind, `<h3>${BOX[kind].name}: your chances</h3>`, '<p>You can get an item you already own. Then you get some Bikles back for it. Bikles come from quests, the top ten on a map of the day, and the shop.</p>')}
       <div class="till">
-        <button class="btn main" data-a="open" data-snd="lock" ${short > 0 ? 'disabled' : ''}>${short > 0 ? `${BOLT}${short} more to open this` : price ? `Open for ${BOLT}${price}` : wallet.chests(kind) ? 'Open yours' : 'Open for free'}</button>
+        ${note ? `<p class="note" role="status">${note}</p>` : ''}
+        ${menu.member ? '' : `<button class="btn main" data-a="enter">${LOCK}Log in to open</button>`}
+        <button class="btn main" data-a="open" data-snd="lock" ${menu.member ? '' : 'hidden'} ${short > 0 ? 'disabled' : ''}>${short > 0 ? `${BOLT}${short} more to open this` : price ? `Open for ${BOLT}${price}` : wallet.chests(kind) ? 'Open yours' : 'Open for free'}</button>
         <div class="kinds">${menu.padKey(4)}${BOXES.map((k) => `<button data-kind="${k}" aria-pressed="${k === kind}">${CRATES[k]}<span><b>${BOX[k].name}</b><em class="${wallet.price(k) ? '' : 'free'}">${cost(k)}</em></span></button>`).join('')}${menu.padKey(5)}</div>
       </div>
       ${this.unpaid()}<div class="side"><button class="btn" data-a="items">${icons.cart}Shop</button><button class="btn" data-a="garage">${menu.padKey(2)}${icons.brush}Garage</button></div>`);
@@ -483,11 +503,12 @@ export class Shop {
     this.inside(kind);
     menu.on('all', () => this.showInside(kind));
     menu.on('open', () => void this.open(kind));
+    menu.on('enter', () => menu.login('', () => this.showBoxes(kind)));
     menu.sheet.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => {
       this.showBoxes(b.dataset.kind as BoxKind);
       menu.focus(`[data-kind=${b.dataset.kind}]`);
     }));
-    menu.focus(short > 0 ? '[data-kind][aria-pressed=true]' : '.main');
+    menu.focus(menu.member && short > 0 ? '[data-kind][aria-pressed=true]' : '.main');
   }
 
   /** Everything one box can hold, the rarest first, and what you have of it. */
@@ -540,11 +561,19 @@ export class Shop {
     if (this.busy) return;
     const { menu, icons, hooks } = this;
     const { wallet } = hooks;
-    const drop = wallet.open(kind);
-    if (!drop) return;
-    const { item } = drop;
     const here = (): boolean => menu.open && menu.page === 'boxes';
+    // The server draws what is in it, and has written it down before anything is shown.
     this.busy = true;
+    menu.sheet.querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.disabled = true));
+    let drop: Drop;
+    try {
+      drop = await hooks.account.open(kind);
+    } catch (e) {
+      this.busy = false;
+      if (here()) this.showBoxes(kind, why(e));
+      return;
+    }
+    const { item } = drop;
     menu.render('boxes', '');
     const show = async (): Promise<void> => {
       await hooks.unbox();

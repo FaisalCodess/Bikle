@@ -10,12 +10,14 @@ import type { UiName } from '../audio/ui';
 import type { Deal } from '../deals';
 import { PRIZES, type Prize } from '../prizes';
 import type { Quests } from '../quests';
+import type { Account } from '../account';
 import { locale, say } from '../lang/lang';
 import { isSaved, resultOf, savedMaps, toggleSaved } from '../store';
 import { MOST, isPicked, picksOn } from '../rivals';
 import { around, type Finished } from './finish';
 import { stepChoice } from './choose';
 import { icon } from './icons';
+import { Login } from './login';
 import { Options } from './options';
 import { PitBoard, countdown } from './pit';
 import { BOLT, PINNED, ROOMS, Shop, type ShopHooks } from './shop';
@@ -46,6 +48,7 @@ const ICONS = {
   film: icon('<rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M10.300 9.200v5.600l4.600-2.800z" fill="currentColor"/>'),
   flag: icon('<path d="M5 21V4M5 4.500h14l-3 4.500 3 4.500H5"/>'),
   bars: '<svg class="ico eq" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="4" height="16" rx="1.500"/><rect x="10" y="4" width="4" height="16" rx="1.500"/><rect x="17" y="4" width="4" height="16" rx="1.500"/><path d="M3 21L21 3" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg>',
+  mail: icon('<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M4 7.500l8 6 8-6"/>'),
   cart: icon('<path d="M3 4.500h2.500L8 15.500h10.500L21 8H6.300"/><circle cx="9.500" cy="19.500" r="1.200"/><circle cx="17" cy="19.500" r="1.200"/>'),
   plus: icon('<path d="M12 5v14M5 12h14" stroke-width="3.600"/>'),
   home: icon('<path d="M3.500 11.500L12 4l8.500 7.500M6 9.500V20h12V9.500M10 20v-5.500h4V20"/>'),
@@ -54,6 +57,7 @@ const ICONS = {
 
 export interface MenuHooks extends ShopHooks {
   quests: Quests;
+  account: Account;
   sound(name: UiName, rate?: number): void;
   /** Blip the engine of the parked bike. */
   rev(): void;
@@ -73,7 +77,7 @@ export interface MenuHooks extends ShopHooks {
   watch(spec: MapSpec, row: Row): Promise<void>;
 }
 interface Spot { x: number; z: number }
-export type Page = 'none' | 'home' | 'pause' | 'finish' | 'shop' | 'prize' | 'settings' | 'board' | 'garage' | 'boxes' | 'inside' | 'ware' | 'deals' | 'rack';
+export type Page = 'none' | 'home' | 'pause' | 'finish' | 'shop' | 'prize' | 'settings' | 'board' | 'garage' | 'boxes' | 'inside' | 'ware' | 'deals' | 'rack' | 'login';
 
 /** The new map is the same moment for everyone, so say when that is here. */
 const sameMoment = (): string => `Everyone in the world gets it at the same moment: ${new Date(Date.now() + nextMapIn()).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })} your time`;
@@ -120,6 +124,7 @@ export class Menu {
   page: Page = 'home';
   private readonly shop: Shop;
   private readonly options: Options;
+  private readonly door: Login;
   /** The map open in the leaderboard window. */
   private shown: MapSpec;
   /** The shelf of saved maps is open instead of the map. */
@@ -137,20 +142,22 @@ export class Menu {
     this.shown = spec;
     this.shop = new Shop(this, hooks, ICONS);
     this.options = new Options(this, settings, input, () => this.save(), () => hooks.sound('tab'));
+    this.door = new Login(this, hooks.account, ICONS, LOGO);
     this.pit = new PitBoard(document.getElementById('pit')!, hooks.quests, (from, n) => this.reward(from, n));
     this.brand.innerHTML = `<button data-snd="none" aria-label="${GAME}: main menu">${LOGO}<em>${ICONS.back}Main menu</em></button>`;
     this.brand.querySelector('button')!.addEventListener('click', () => this.goHome());
     this.listen();
     document.addEventListener('focusin', () => this.mark());
-    input.onMenu = (m) => this.move(m);
+    input.onMenu = (m, again) => this.move(m, again);
     setInterval(() => this.clock(), 1000);
     const { corner } = this;
-    corner.innerHTML = `<div class="till-top"><button class="tool purse" data-t="shop" aria-label="Your Bikles: open the shop">${BOLT}<span></span></button><button class="tool more" data-t="shop" aria-label="Get more Bikles" title="Get more Bikles">${ICONS.plus}</button></div><button class="tool flag" data-t="quests" aria-label="Today’s quests">${ICONS.flag}<span></span></button><button class="tool name" data-t="name" aria-label="Your name">${ICONS.user}<span translate="no"></span></button><button class="tool music" data-t="music" data-snd="none" title="Music (M)">${ICONS.bars}</button>${document.fullscreenEnabled ? `<button class="tool full" data-t="full" aria-label="Full screen" title="Full screen (F)">${ICONS.full}</button>` : ''}<button class="tool" data-t="settings" aria-label="Settings">${ICONS.gear}</button>`;
+    corner.innerHTML = `<div class="till-top"><button class="tool purse" data-t="shop" aria-label="Your Bikles: open the shop">${BOLT}<span></span></button><button class="tool more" data-t="shop" aria-label="Get more Bikles" title="Get more Bikles">${ICONS.plus}</button></div><button class="tool flag" data-t="quests" aria-label="Today’s quests">${ICONS.flag}<span></span></button><button class="tool name" data-t="name" aria-label="Your name">${ICONS.user}<span translate="no"></span></button><button class="tool enter" data-t="login">${ICONS.user}<span>Log in</span></button><button class="tool music" data-t="music" data-snd="none" title="Music (M)">${ICONS.bars}</button>${document.fullscreenEnabled ? `<button class="tool full" data-t="full" aria-label="Full screen" title="Full screen (F)">${ICONS.full}</button>` : ''}<button class="tool" data-t="settings" aria-label="Settings">${ICONS.gear}</button>`;
     corner.querySelector('[data-t=music]')!.addEventListener('click', () => this.toggleMusic());
     corner.querySelector('[data-t=full]')?.addEventListener('click', () => this.toggleFull());
     corner.querySelector('[data-t=quests]')!.addEventListener('click', () => this.root.classList.toggle('pit-up'));
     corner.querySelector('[data-t=settings]')!.addEventListener('click', () => (this.page === 'settings' ? this.show() : this.options.show()));
     corner.querySelectorAll('[data-t=shop]').forEach((b) => b.addEventListener('click', () => this.base === 'home' && !this.shop.opening && (b.classList.contains('more') ? this.shop.showDeals() : this.shop.showItems())));
+    corner.querySelector('[data-t=login]')!.addEventListener('click', () => this.shop.opening || this.login());
     corner.querySelector('[data-t=name]')!.addEventListener('click', () => {
       this.options.show('General');
       this.sheet.querySelector<HTMLInputElement>('[data-s=name]')!.select();
@@ -270,6 +277,7 @@ export class Menu {
     const { corner, settings: s } = this;
     const q = this.hooks.quests;
     corner.querySelector('.name span')!.textContent = s.name;
+    corner.classList.toggle('guest', !this.member);
     corner.querySelector('.purse span')!.textContent = this.hooks.wallet.data.bolts.toLocaleString();
     corner.querySelector('.flag span')!.textContent = `${q.finished}/${q.list.length}`;
     corner.querySelector('.flag')!.classList.toggle('ready', q.waiting > 0);
@@ -291,6 +299,27 @@ export class Menu {
   /** Clocks on a new page start right away. */
   tick(): void {
     this.clock();
+  }
+  /** Is somebody logged in? */
+  get member(): boolean {
+    return this.hooks.account.me !== null;
+  }
+  get email(): string {
+    return `<span translate="no">${esc(this.hooks.account.me?.email ?? '')}</span>`;
+  }
+  /** The way to an account. `then` is where to go on once you are in. */
+  login(why = '', then?: () => void): void {
+    this.door.open(why, then);
+  }
+  async logout(): Promise<void> {
+    await this.hooks.account.logout().catch(() => {});
+  }
+  /** Your things may have changed, or even who you are. */
+  known(who: boolean): void {
+    this.numbers();
+    if (!who || !this.open || this.shop.opening || this.page === 'login') return;
+    if (this.page === 'settings') this.options.show();
+    else this.show();
   }
   /** Bought with money, and paid. */
   arrived(deals: Deal[]): void {
@@ -333,7 +362,7 @@ export class Menu {
   /** Every button makes a sound. What kind follows from what it does; `data-snd` picks another one. */
   private listen(): void {
     const { sound } = this.hooks;
-    const kinds: Record<string, UiName> = { back: 'back', done: 'back', home: 'back', daily: 'tab', random: 'tab', saved: 'tab', new: 'dice', board: 'open', garage: 'open', boxes: 'open', shop: 'open', deals: 'open', name: 'open', settings: 'open', quests: 'open', wear: 'on', share: 'on' };
+    const kinds: Record<string, UiName> = { back: 'back', done: 'back', home: 'back', daily: 'tab', random: 'tab', saved: 'tab', new: 'dice', board: 'open', garage: 'open', boxes: 'open', shop: 'open', deals: 'open', name: 'open', settings: 'open', quests: 'open', login: 'open', step: 'open', wear: 'on', share: 'on' };
     const button = (e: Event): HTMLElement | null => (e.target instanceof Element ? e.target.closest<HTMLElement>('button') : null);
     addEventListener('click', (e) => {
       const b = button(e);
@@ -701,6 +730,14 @@ export class Menu {
     const head = this.sheet.querySelector<HTMLElement>('[data-place]')!;
     const trouble = await f.sent;
     if (!rows.isConnected) return;
+    if (!this.member) {
+      head.insertAdjacentHTML('afterend', `<div class="guest-run"><p>This time doesn’t count on the leaderboard yet.</p><button class="btn" data-a="login">${ICONS.user}Log in to make it count</button></div>`);
+      // The board notices that it doesn't have this time, and it is sent then.
+      this.on('login', () => this.early || this.login('', () => {
+        f.sent = Promise.resolve('');
+        this.show();
+      }));
+    }
     const wait = (t: string): string => `<li class="wait">${t}</li>`;
     if (trouble) head.insertAdjacentHTML('afterend', `<p class="note">${esc(trouble)}</p>`);
     let b: Board;
@@ -883,10 +920,11 @@ export class Menu {
   }
 
   /** Controller: move to the nearest control in that direction. */
-  private move(m: MenuMove): void {
+  private move(m: MenuMove, again = false): void {
     if (!this.open || this.early || m === 'slower' || m === 'faster') return;
     // The row of items waits for any button at all. Once it turns, only a real press ends it early.
     const any = this.sheet.querySelector<HTMLElement>('.anywhere');
+    if (any && again) return;
     if (any) return void ((m === 'ok' || !any.classList.contains('going')) && any.click());
     if (m === 'square') return this.sheet.querySelector('[data-lr="2"]')?.closest('button')?.click();
     if (m === 'tabLeft' || m === 'tabRight') return this.turnTab(m === 'tabLeft' ? -1 : 1);
@@ -928,6 +966,8 @@ export class Menu {
       const s = along + Math.abs(x * dy + y * dx) * (dy !== 0 && el.closest('.opts') ? 0.02 : 2.5);
       if (s < score) (score = s), (best = el);
     }
+    // Holding a direction runs to the end of the items and stops there. Leaving them takes a new push.
+    if (again && now.closest('.card') && !best?.closest('.card')) return;
     if (best) this.hooks.sound('hover');
     best?.focus({ focusVisible: true } as FocusOptions);
     best?.scrollIntoView({ block: 'nearest' });

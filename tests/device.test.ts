@@ -158,3 +158,48 @@ it('turns the bike with the right stick in menus, swapped or not, and only there
   on.gamepaddisconnected({ gamepad: pads.pop() });
   expect(input.turn).toBe(0);
 });
+it('goes on through a menu while a direction is held, and stops when it is let go', () => {
+  const moves: string[] = [];
+  input.enabled = false;
+  input.onMenu = (m, again) => moves.push(again ? `${m}+` : m);
+  // The left stick: one step at once, a short wait, then step after step.
+  pads[0].axes[1] = 1;
+  wait(300);
+  expect(moves).toEqual(['down']);
+  wait(600);
+  expect(moves.length).toBeGreaterThan(4);
+  expect(new Set(moves.slice(1))).toEqual(new Set(['down+']));
+  // Straight to the other side
+  moves.length = 0;
+  pads[0].axes[1] = -1;
+  wait(20);
+  expect(moves).toEqual(['up']);
+  pads[0].axes[1] = 0;
+  wait(1000);
+  expect(moves).toEqual(['up']);
+  // The D-pad does the same, other buttons count once.
+  moves.length = 0;
+  pads[0].buttons[15].value = 1;
+  wait(700);
+  expect(moves.slice(0, 2)).toEqual(['right', 'right+']);
+  pads[0].buttons[15].value = 0;
+  wait(20);
+  moves.length = 0;
+  pads[0].buttons[0].value = 1;
+  wait(1000);
+  expect(moves).toEqual(['ok']);
+});
+it('takes a stick still pushed from riding for no choice in the menu that opens', () => {
+  const moves: string[] = [];
+  input.onMenu = (m) => moves.push(m);
+  pads[0].axes[1] = 1;
+  wait(200);
+  input.enabled = false;
+  wait(1000);
+  expect(moves).toEqual([]);
+  pads[0].axes[1] = 0;
+  wait(50);
+  pads[0].axes[1] = 1;
+  wait(50);
+  expect(moves).toEqual(['down']);
+});

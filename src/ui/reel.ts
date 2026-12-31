@@ -250,7 +250,9 @@ export function reel(kind: BoxKind, item: Item, head: string, ask: string): Reel
         let start = 0;
         let before = 0;
         let gap = 1 / 60;
+        let skipped = false; // or it would go on drawing over the winner
         const spin = film((now) => {
+          if (skipped) return false;
           start ||= now;
           if (before) gap += (Math.min(0.05, (now - before) / 1000) - gap) * 0.1;
           before = now;
@@ -268,7 +270,7 @@ export function reel(kind: BoxKind, item: Item, head: string, ask: string): Reel
         const hurry = pressed().then(async () => {
           if (at > HIT - 0.01) return;
           await canvas.animate({ opacity: [1, 0] }, { duration: 180, fill: 'forwards' }).finished;
-          on = false;
+          skipped = true;
         });
         await Promise.race([spin, hurry]);
       }

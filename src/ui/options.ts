@@ -104,6 +104,7 @@ export class Options {
     const full = document.fullscreenElement !== null;
     return `<h3>You</h3>
       ${this.line('Name on the leaderboard', '', `<input type="text" data-s="name" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(s.name)}">`)}
+      ${this.menu.member ? this.line('Logged in', this.menu.email, '<button class="btn" data-a="logout">Log out</button>', 'div') : this.line('You ride as a guest', 'Log in to be on the leaderboard and to open boxes', '<button class="btn" data-a="login">Log in</button>', 'div')}
       ${this.pick('lang', 'Language')}
       <h3>The game</h3>
       ${state === 'app' ? '' : this.line('Install as an app', state === 'installed' ? 'Installed. You will find it beside your other apps.' : state === 'ready' ? 'A window of its own, and an icon to start it with' : installHelp(), state === 'ready' ? '<button class="btn" data-a="install">Install</button>' : '', 'div')}
@@ -212,6 +213,8 @@ export class Options {
       set(key, value !== '' && !Number.isNaN(Number(value)) ? Number(value) : value);
     });
     menu.on('install', () => void install());
+    menu.on('login', () => menu.login('', () => this.show()));
+    menu.on('logout', () => void menu.logout());
     menu.on('full', () => menu.toggleFull());
     menu.on('reset', () => {
       s.bindings = defaultBindings();

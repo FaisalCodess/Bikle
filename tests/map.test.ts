@@ -146,3 +146,22 @@ it('brings a new map at 23:00 Central European time, summer and winter', () => {
   }
   expect(today(Date.UTC(2026, 11, 1, 12))).toBe(1);
 });
+it('brings it at the same moment in every country, whatever the clocks there say', () => {
+  const was = process.env.TZ;
+  try {
+    // In Jordan that is one at night in winter, and midnight in summer.
+    for (const [utc, jordan] of [['2026-12-31T22:00Z', 1], ['2027-07-01T21:00Z', 0]] as const) {
+      const at = Date.parse(utc);
+      const days = ['Asia/Amman', 'Asia/Tokyo', 'America/New_York', 'Pacific/Kiritimati'].map((zone) => {
+        process.env.TZ = zone;
+        if (zone === 'Asia/Amman') expect(new Date(at).getHours()).toBe(jordan);
+        expect(nextMapIn(at - 5000), zone).toBe(5000);
+        return [today(at - 1), today(at)].join();
+      });
+      expect(new Set(days).size).toBe(1);
+    }
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});

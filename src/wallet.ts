@@ -5,7 +5,7 @@ import { PRICE } from './market';
 import type { Prize, Winnings } from './prizes';
 import type { Paint } from './settings';
 
-/** Bikles (bolts, in here), and what you own and wear. Kept in this browser. They come from quests, leaderboard prizes and the shop. */
+/** Bikles (bolts, in here), and what you own and wear. A guest's are kept in this browser, everybody else's on the server. They come from quests, leaderboard prizes and the shop. */
 export interface Saved {
   bolts: number;
   owned: string[];
@@ -32,6 +32,8 @@ const START_BOLTS = 100;
 export class Wallet {
   readonly owned: Set<string>;
   readonly data: Saved;
+  /** Somebody who is logged in has their things on the server, and nothing is written down here. */
+  far: { wear(): void; seen(slot: Slot): void } | null = null;
 
   constructor(saved: Partial<Saved> | null, oldPaint: Paint | null = null, private readonly store: (s: Saved) => void = () => {}) {
     const known = (l: unknown): string[] => (Array.isArray(l) ? l.filter((i): i is string => itemOf.has(i as string)) : []);
@@ -55,7 +57,14 @@ export class Wallet {
 
   private save(): void {
     this.data.owned = [...this.owned];
-    this.store(this.data);
+    if (!this.far) this.store(this.data);
+  }
+  /** Takes over what the server has. */
+  adopt(saved: Partial<Saved>): void {
+    const w = new Wallet(saved);
+    this.owned.clear();
+    for (const id of w.owned) this.owned.add(id);
+    Object.assign(this.data, w.data);
   }
 
   freeBox(day = today()): boolean {
@@ -87,6 +96,7 @@ export class Wallet {
     if (!item || !this.owned.has(id)) return;
     this.data.worn[item.slot] = id;
     this.save();
+    this.far?.wear();
   }
   /** The new-item dot goes away once the shelf has been looked at. */
   seen(slot: Slot): void {
@@ -94,6 +104,7 @@ export class Wallet {
     if (left.length === this.data.unseen.length) return;
     this.data.unseen = left;
     this.save();
+    this.far?.seen(slot);
   }
 
   /** Leaderboard prizes. Each day is paid once. Returns the ones that were new. */

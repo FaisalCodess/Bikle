@@ -1,15 +1,18 @@
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
-import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { findMap, type Found } from '../src/gen/find';
 import { dailySpec, mapKey, today, type MapSpec } from '../src/gen/spec';
 import { Recorder } from '../src/ghost';
-import { packWorn, readWorn } from '../src/items';
+import { BOXES, packWorn, readWorn, type BoxKind, type Slot } from '../src/items';
 import { KeyLog } from '../src/keylog';
+import { wares } from '../src/market';
 import { PRIZES, type Prize, type Winnings } from '../src/prizes';
+import { questsOf } from '../src/quests';
 import { replay } from '../src/replay';
+import { Accounts, type Answer, type Person } from './accounts';
+import { mailer } from './mail';
 import { Till } from './till';
 
 /**
@@ -43,19 +46,6 @@ function upgrade(db: DatabaseSync): void {
 export function cleanName(v: unknown): string {
   return String(v ?? '').normalize('NFKC').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 }
-const colour = /^#[0-9a-f]{6}$/;
-const cleanPaint = (v: unknown): string => {
-  const p = (v ?? {}) as Record<string, unknown>;
-  const list = ['bike', 'trim', 'kit', 'helmet'].map((k) => String(p[k]));
-  return list.every((c) => colour.test(c)) ? list.join(',') : '';
-};
-
-/** Only a whole outfit of things that exist is worth keeping. */
-const cleanWorn = (v: unknown): string => {
-  const worn = readWorn(v);
-  return worn ? packWorn(worn) : '';
-};
-
 export class Api {
   private readonly maps = new Map<string, Found>();
   private readonly ready = RAPIER.init();
@@ -63,7 +53,7 @@ export class Api {
   private queue: Promise<unknown> = Promise.resolve();
 
   /** `now` is the clock; tests bring their own. */
-  constructor(private readonly db: DatabaseSync, private readonly now: () => number = Date.now, private readonly till = new Till(db, process.env.STRIPE_KEY ?? '', process.env.STRIPE_WEBHOOK_SECRET ?? '')) {
+  constructor(private readonly db: DatabaseSync, private readonly now: () => number = Date.now, private readonly till = new Till(db, process.env.STRIPE_KEY ?? '', process.env.STRIPE_WEBHOOK_SECRET ?? ''), private readonly accounts = openAccounts(db, now)) {
     upgrade(db);
   }
 
@@ -88,10 +78,6 @@ export class Api {
     }
     const seed = Number(q.seed);
     return Number.isInteger(seed) && seed >= 0 && seed <= 4294967295 ? { seed } : null;
-  }
-
-  private static rider(secret: unknown): string | null {
-    return typeof secret === 'string' && /^[0-9a-f]{32}$/.test(secret) ? createHash('sha256').update(secret).digest('hex').slice(0, 32) : null;
   }
 
   board(spec: MapSpec, rider: string | null): { rows: Row[]; count: number; mine: { rank: number; ticks: number } | null } {
@@ -135,11 +121,9 @@ export class Api {
   }
 
   /** Checks a run and stores it if it beats the rider's best. */
-  submit(body: Record<string, unknown>): { status: number; out: unknown } {
+  submit(body: Record<string, unknown>, me: Person): { status: number; out: unknown } {
     const spec = this.spec(body);
-    const rider = Api.rider(body.rider);
-    const name = cleanName(body.name);
-    if (!spec || !rider || !name || typeof body.inputs !== 'string') return { status: 400, out: { error: 'That run is missing something.' } };
+    if (!spec || typeof body.inputs !== 'string') return { status: 400, out: { error: 'That run is missing something.' } };
     const found = this.map(spec);
     const rec = new Recorder();
     rec.reset();
@@ -156,18 +140,67 @@ export class Api {
     if (ticks === null) return { status: 422, out: { error: 'That run doesn’t reach the goal when it is ridden again.' } };
     // A run that comes in after midnight must not change who won the day before.
     this.closeDays();
-    this.db.prepare('INSERT INTO riders (id, name, paint, worn) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, paint = excluded.paint, worn = excluded.worn').run(rider, name, cleanPaint(body.paint), cleanWorn(body.worn));
+    const [paint, worn] = this.looks(me);
+    this.db.prepare('INSERT INTO riders (id, name, paint, worn) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, paint = excluded.paint, worn = excluded.worn').run(me.id, me.name, paint, worn);
     this.db
       .prepare('INSERT INTO runs (map, rider, ticks, at, ghost, keys) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (map, rider) DO UPDATE SET ticks = excluded.ticks, at = excluded.at, ghost = excluded.ghost, keys = excluded.keys WHERE excluded.ticks < runs.ticks')
-      .run(mapKey(spec), rider, ticks, this.now(), rec.save(), keys.save());
-    const { mine, count } = this.board(spec, rider);
+      .run(mapKey(spec), me.id, ticks, this.now(), rec.save(), keys.save());
+    const { mine, count } = this.board(spec, me.id);
     return { status: 200, out: { ticks, rank: mine!.rank, best: mine!.ticks, count } };
   }
 
-  /** Somebody who is on a leaderboard has put on something else. */
-  private dressed(rider: string | null, body: Record<string, unknown>): void {
-    const [paint, worn] = [cleanPaint(body.paint), cleanWorn(body.worn)];
-    if (rider && paint && worn) this.db.prepare('UPDATE riders SET paint = ?, worn = ? WHERE id = ? AND worn <> ?').run(paint, worn, rider, worn);
+  /** What somebody wears, as other riders see it: only things they own. */
+  private looks(me: Person): [paint: string, worn: string] {
+    const w = this.accounts.wallet(me);
+    const { bike, trim, kit, helmet } = w.paint();
+    return [[bike, trim, kit, helmet].join(), packWorn(w.data.worn)];
+  }
+
+  /** While making the game: Bikles for whoever is logged in here. */
+  give(req: IncomingMessage, n: number): void {
+    const me = this.accounts.dev && this.accounts.who(cookie(req, STAY));
+    if (me) this.accounts.wallet(me).gain(n);
+  }
+
+  /** Everything the game wants to know about whoever is logged in. */
+  private about(me: Person | null, more: object = {}): object {
+    const { accounts: a } = this;
+    const day = today(this.now());
+    return { google: a.google !== null, mail: a.mails, test: a.dev, me: me && { id: me.id, name: me.name, email: me.email, fresh: !me.claimed }, ...(me && { wallet: a.wallet(me).data, quests: { day, got: a.deeds(me, day) } }), ...more };
+  }
+
+  /** Bikles and items. They change here and nowhere else; the game shows what comes back. */
+  private async change(path: string, body: Record<string, unknown>, me: Person): Promise<Answer> {
+    const { accounts } = this;
+    const no = (error: string): Answer => ({ status: 409, out: { error } });
+    const ok = (more: object = {}): Answer => ({ status: 200, out: this.about(me, more) });
+    if (path === '/sync') {
+      const paid = await this.till.orders(me.id);
+      const w = accounts.wallet(me);
+      const came = paid.filter((o) => w.deliver(o) !== null);
+      return ok({ came, won: w.prize(this.prizes(me.id)) });
+    }
+    const w = accounts.wallet(me);
+    if (path === '/open') {
+      if (!BOXES.includes(body.kind as BoxKind)) return no('No such box.');
+      const d = w.open(body.kind as BoxKind);
+      return d ? ok({ drop: { id: d.item.id, fresh: d.fresh, refund: d.refund } }) : no('You don’t have enough Bikles for that.');
+    }
+    if (path === '/take') return wares(today(this.now())).some((i) => i.id === body.id) && w.take(String(body.id)) ? ok() : no('That can’t be bought right now.');
+    if (path === '/wear') {
+      const worn = readWorn(body.worn);
+      for (const id of Object.values(worn ?? {})) w.wear(id);
+      const [paint, all] = this.looks(me);
+      this.db.prepare('UPDATE riders SET paint = ?, worn = ? WHERE id = ?').run(paint, all, me.id);
+      return ok();
+    }
+    if (path === '/seen') return w.seen(String(body.slot) as Slot), ok();
+    // The browser says that a quest is done. Each is paid once, on its day or the one after, so there is little to gain from lying.
+    const [day, i] = [Number(body.day), Number(body.quest)];
+    const now = today(this.now());
+    const quest = (day === now || day === now - 1) && day > 0 ? questsOf(day)[i] : undefined;
+    if (quest && accounts.deed(me, day, i)) w.gain(quest.pay);
+    return ok();
   }
 
   private allowed(who: string, cost: number): boolean {
@@ -194,26 +227,76 @@ export class Api {
         res.writeHead(await this.till.hook(await bytes(req), String(req.headers['stripe-signature'] ?? '')));
         return void res.end();
       }
-      if (!this.allowed(who, req.method === 'POST' ? 4 : 1)) return send(429, { error: 'Too many requests. Wait a minute.' });
+      // Logging in costs more than anything else, and is what somebody would try over and over.
+      if (!this.allowed(who, req.method !== 'POST' ? 1 : DOORS.has(path) ? 12 : CHANGES.has(path) ? 1 : 4)) return send(429, { error: 'Too many requests. Wait a minute.' });
       const q = Object.fromEntries(url.searchParams);
-      if (req.method === 'POST' && path === '/board') {
+      const { accounts } = this;
+      // Another website may not press buttons in here for the player.
+      if (req.method === 'POST' && !own(req)) return send(403, { error: 'That came from another website.' });
+      const me = accounts.who(cookie(req, STAY));
+      const safe = site(req).startsWith('https://');
+      const enter = (p: Person): void => void res.setHeader('set-cookie', bake(STAY, accounts.enter(p), 90 * 24 * 3600, safe));
+
+      if (req.method === 'GET' && path === '/me') return send(200, this.about(me));
+      if (req.method === 'POST' && DOORS.has(path)) {
         const body = await read(req);
-        const spec = this.spec(body);
-        this.dressed(Api.rider(body.rider), body);
-        return spec ? send(200, this.board(spec, Api.rider(body.rider))) : send(400, { error: 'No such map.' });
+        const { status, out, person } = await (path === '/login' ? accounts.login(body, who) : path === '/code' ? accounts.code(body, who) : path === '/join' ? accounts.join(body) : accounts.reset(body));
+        if (!person) return send(status, out);
+        enter(person);
+        return send(200, this.about(person));
       }
-      if (req.method === 'POST' && path === '/prizes') {
-        const rider = Api.rider((await read(req)).rider);
-        return rider ? send(200, this.prizes(rider)) : send(400, { error: 'Who is asking?' });
+      if (req.method === 'POST' && path === '/logout') {
+        accounts.leave(cookie(req, STAY));
+        res.setHeader('set-cookie', bake(STAY, '', 0, safe));
+        return send(200, this.about(null));
+      }
+      if (req.method === 'GET' && (path === '/google' || path === '/google/back')) {
+        const go = (to: string, keep = ''): void => {
+          // What was remembered for the way back is of no use afterwards.
+          res.setHeader('set-cookie', [bake(TRIP, keep, keep ? 600 : 0, safe), ...[res.getHeader('set-cookie') ?? []].flat().map(String)]);
+          res.writeHead(302, { location: to, 'cache-control': 'no-store' });
+          res.end();
+        };
+        if (!accounts.google) return go(`${site(req)}/?login=off`);
+        if (path === '/google') {
+          const { url: to, keep } = accounts.ask(site(req), String(q.to ?? ''));
+          return go(to, keep);
+        }
+        // Pressed cancel over there
+        if (q.error) return go(`${site(req)}/`);
+        const back = await accounts.back(q, cookie(req, TRIP), site(req)).catch((e: unknown) => (console.error('Google login:', (e as Error).message), null));
+        if (!back || back === 'password') return go(`${site(req)}/?login=${back ?? 'failed'}`);
+        enter(back.person);
+        return go(`${site(req)}/${back.to}`);
+      }
+      if (req.method === 'POST' && path === '/board') {
+        const spec = this.spec(await read(req));
+        return spec ? send(200, this.board(spec, me?.id ?? null)) : send(400, { error: 'No such map.' });
       }
       if (req.method === 'GET' && path === '/shop') return send(200, { open: this.till.open, test: this.till.test });
-      if (req.method === 'POST' && (path === '/buy' || path === '/orders')) {
+      if (req.method === 'POST' && (MEMBERS.has(path) || CHANGES.has(path))) {
         const body = await read(req);
-        const rider = Api.rider(body.rider);
-        if (!rider) return send(400, { error: 'Who is asking?' });
-        if (path === '/orders') return send(200, { paid: await this.till.orders(rider) });
+        if (!me) return send(401, { error: 'Log in first.' });
+        if (CHANGES.has(path)) {
+          const { status, out } = await this.change(path, body, me);
+          return send(status, out);
+        }
+        if (path === '/claim' || path === '/rename') {
+          const name = cleanName(body.name);
+          if (path === '/claim') accounts.claim(me, body, name);
+          else if (name) accounts.rename(me, name);
+          return send(200, this.about(accounts.who(cookie(req, STAY))));
+        }
+        if (path === '/run') {
+          await this.ready;
+          // One at a time: checking a run keeps the processor busy.
+          const job = this.queue.then(() => this.submit(body, me));
+          this.queue = job.catch(() => {});
+          const { status, out } = await job;
+          return send(status, out);
+        }
         try {
-          const { status, out } = await this.till.start(rider, body.deal, site(req), body.lang);
+          const { status, out } = await this.till.start(me.id, body.deal, site(req), body.lang);
           return send(status, out);
         } catch (e) {
           console.error(e);
@@ -224,15 +307,6 @@ export class Api {
         const r = this.db.prepare('SELECT name, ticks, ghost, keys, map, paint, worn FROM runs JOIN riders ON riders.id = rider WHERE runs.id = ?').get(Number(q.id) || 0);
         return r ? send(200, r) : send(404, { error: 'That run is gone.' });
       }
-      if (req.method === 'POST' && path === '/run') {
-        const body = await read(req);
-        await this.ready;
-        // One at a time: checking a run keeps the processor busy.
-        const job = this.queue.then(() => this.submit(body));
-        this.queue = job.catch(() => {});
-        const { status, out } = await job;
-        return send(status, out);
-      }
       send(404, { error: 'Not found' });
     } catch (e) {
       if (!(e instanceof Bad)) console.error(e);
@@ -241,6 +315,25 @@ export class Api {
   }
 }
 class Bad extends Error {}
+
+const [STAY, TRIP] = ['bikle', 'bikle_google']; // the cookies
+/** Ways in; what needs somebody to be logged in; and what changes their Bikles and items. */
+const DOORS = new Set(['/login', '/code', '/join', '/reset']);
+const MEMBERS = new Set(['/run', '/buy', '/claim', '/rename']);
+const CHANGES = new Set(['/sync', '/open', '/take', '/wear', '/seen', '/quest']);
+
+function openAccounts(db: DatabaseSync, now: () => number): Accounts {
+  const { GOOGLE_ID: id, GOOGLE_SECRET: secret, BIKLE_DEV } = process.env;
+  return new Accounts(db, now, mailer(), id && secret ? { id, secret } : null, BIKLE_DEV === '1');
+}
+const cookie = (req: IncomingMessage, name: string): string => (req.headers.cookie ?? '').split(';').map((c) => c.trim().split('=')).find(([k]) => k === name)?.[1] ?? '';
+const bake = (name: string, value: string, secs: number, safe: boolean): string => `${name}=${value}; Path=/; Max-Age=${secs}; HttpOnly; SameSite=Lax${safe ? '; Secure' : ''}`;
+/** Browsers say which page a request comes from. Programs that aren't browsers don't, and have nobody's cookies. */
+function own(req: IncomingMessage): boolean {
+  const from = req.headers.origin;
+  if (from === undefined) return true;
+  return [`http://${req.headers.host}`, `https://${req.headers.host}`, process.env.PUBLIC_URL?.replace(/\/+$/, '')].includes(from);
+}
 
 /** Where the player's browser found the game. */
 function site(req: IncomingMessage): string {

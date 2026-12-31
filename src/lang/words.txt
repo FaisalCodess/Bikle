@@ -584,3 +584,56 @@ The road is never the fastest way.|La carretera nunca es el camino más rápido.
 Ghosts show you where others save time.|Los fantasmas te enseñan dónde otros ganan tiempo.|Les fantômes te montrent où les autres gagnent du temps.|Geister zeigen dir, wo andere Zeit sparen.|Os fantasmas mostram onde os outros ganham tempo.|الأشباح تريك أين يوفّر الآخرون الوقت.
 Water ends your run. Boost before a long jump.|El agua acaba tu carrera. Usa el turbo antes de un salto largo.|L’eau met fin à ta course. Boost avant un long saut.|Wasser beendet deine Fahrt. Boost vor einem weiten Sprung.|A água acaba com a sua corrida. Use o turbo antes de um salto longo.|الماء ينهي جولتك. استخدم التعزيز قبل القفزة الطويلة.
 A new map of the day comes every night.|Cada noche llega un nuevo mapa del día.|Une nouvelle carte du jour arrive chaque nuit.|Jede Nacht kommt eine neue Tageskarte.|Toda noite chega um novo mapa do dia.|تأتي خريطة يوم جديدة كل ليلة.
+
+# Logging in
+Log in|Iniciar sesión|Se connecter|Anmelden|Entrar|تسجيل الدخول
+Log out|Cerrar sesión|Se déconnecter|Abmelden|Sair|تسجيل الخروج
+Logged in|Sesión iniciada|Connecté|Angemeldet|Conectado|تم تسجيل الدخول
+You ride as a guest|Conduces como invitado|Tu roules en invité|Du fährst als Gast|Você pilota como convidado|أنت تقود كضيف
+Log in to be on the leaderboard and to open boxes|Inicia sesión para estar en la clasificación y abrir cajas|Connecte-toi pour figurer au classement et ouvrir des caisses|Melde dich an, um in der Bestenliste zu stehen und Kisten zu öffnen|Entre para aparecer na classificação e abrir caixas|سجّل الدخول لتظهر في لوحة الصدارة وتفتح الصناديق
+Get on the board|Entra en la clasificación|Entre au classement|Rauf auf die Bestenliste|Entre na classificação|ادخل لوحة الصدارة
+Your times count on the leaderboard|Tus tiempos cuentan en la clasificación|Tes temps comptent au classement|Deine Zeiten zählen in der Bestenliste|Seus tempos contam na classificação|أوقاتك تُحتسب في لوحة الصدارة
+You can open boxes|Puedes abrir cajas|Tu peux ouvrir des caisses|Du kannst Kisten öffnen|Você pode abrir caixas|يمكنك فتح الصناديق
+Your Bikles and items on every device|Tus Bikles y objetos en todos tus dispositivos|Tes Bikles et tes objets sur tous tes appareils|Deine Bikles und Sachen auf jedem Gerät|Seus Bikles e itens em todos os aparelhos|رصيد Bikles وعناصرك على كل أجهزتك
+Or create a new account.|O crea una cuenta nueva.|Ou crée un nouveau compte.|Oder leg ein neues Konto an.|Ou crie uma conta nova.|أو أنشئ حسابًا جديدًا.
+Continue with Google|Continuar con Google|Continuer avec Google|Weiter mit Google|Continuar com o Google|المتابعة باستخدام Google
+Continue with email|Continuar con correo|Continuer avec un e-mail|Weiter mit E-Mail|Continuar com e-mail|المتابعة بالبريد الإلكتروني
+Google login isn’t set up yet.|El acceso con Google aún no está configurado.|La connexion avec Google n’est pas encore configurée.|Die Anmeldung mit Google ist noch nicht eingerichtet.|O login com o Google ainda não está configurado.|تسجيل الدخول عبر Google غير مُعد بعد.
+Logging in isn’t possible right now. Try again later.|Ahora no se puede iniciar sesión. Inténtalo más tarde.|Impossible de se connecter pour l’instant. Réessaie plus tard.|Anmelden geht gerade nicht. Versuch es später noch einmal.|Não dá para entrar agora. Tente mais tarde.|لا يمكن تسجيل الدخول الآن. حاول لاحقًا.
+Logging in with Google didn’t work. Try again.|No se pudo iniciar sesión con Google. Inténtalo de nuevo.|La connexion avec Google a échoué. Réessaie.|Die Anmeldung mit Google hat nicht geklappt. Versuch es noch einmal.|Não deu para entrar com o Google. Tente de novo.|لم ينجح تسجيل الدخول عبر Google. حاول مرة أخرى.
+Other ways to log in|Otras formas de iniciar sesión|Autres moyens de se connecter|Andere Wege zur Anmeldung|Outras formas de entrar|طرق أخرى لتسجيل الدخول
+Email|Correo electrónico|E-mail|E-Mail|E-mail|البريد الإلكتروني
+Password|Contraseña|Mot de passe|Passwort|Senha|كلمة المرور
+At least 8 characters|Al menos 8 caracteres|Au moins 8 caractères|Mindestens 8 Zeichen|Pelo menos 8 caracteres|8 أحرف على الأقل
+Create a new account|Crear una cuenta nueva|Créer un nouveau compte|Neues Konto anlegen|Criar uma conta nova|إنشاء حساب جديد
+Create account|Crear cuenta|Créer le compte|Konto anlegen|Criar conta|إنشاء الحساب
+Choose a password|Elige una contraseña|Choisis un mot de passe|Wähle ein Passwort|Escolha uma senha|اختر كلمة مرور
+I already have an account|Ya tengo una cuenta|J’ai déjà un compte|Ich habe schon ein Konto|Já tenho uma conta|لدي حساب بالفعل
+Forgot your password?|¿Olvidaste tu contraseña?|Mot de passe oublié ?|Passwort vergessen?|Esqueceu a senha?|هل نسيت كلمة المرور؟
+Set a new password|Poner una contraseña nueva|Choisir un nouveau mot de passe|Neues Passwort setzen|Definir uma nova senha|تعيين كلمة مرور جديدة
+New password|Contraseña nueva|Nouveau mot de passe|Neues Passwort|Nova senha|كلمة المرور الجديدة
+Send me a code|Envíame un código|Envoie-moi un code|Schick mir einen Code|Envie um código|أرسل لي رمزًا
+Check your email|Mira tu correo|Regarde tes e-mails|Schau in deine E-Mails|Veja seu e-mail|تحقق من بريدك الإلكتروني
+We sent an email to|Hemos enviado un correo a|Nous avons envoyé un e-mail à|Wir haben eine E-Mail geschickt an|Enviamos um e-mail para|أرسلنا رسالة إلى
+Test mode, no email is sent. Your code is|Modo de prueba, no se envía ningún correo. Tu código es|Mode test, aucun e-mail n’est envoyé. Ton code est|Testmodus, es wird keine E-Mail verschickt. Dein Code ist|Modo de teste, nenhum e-mail é enviado. Seu código é|وضع الاختبار، لا تُرسل أي رسالة. رمزك هو
+Code|Código|Code|Code|Código|الرمز
+Confirm|Confirmar|Confirmer|Bestätigen|Confirmar|تأكيد
+Send a new code|Enviar otro código|Envoyer un nouveau code|Neuen Code schicken|Enviar outro código|إرسال رمز جديد
+A new code is on its way.|Va en camino un código nuevo.|Un nouveau code est en route.|Ein neuer Code ist unterwegs.|Um novo código está a caminho.|رمز جديد في الطريق إليك.
+Log in to buy|Inicia sesión para comprar|Connecte-toi pour acheter|Zum Kaufen anmelden|Entre para comprar|سجّل الدخول للشراء
+Log in to open|Inicia sesión para abrir|Connecte-toi pour ouvrir|Zum Öffnen anmelden|Entre para abrir|سجّل الدخول للفتح
+Log in to make it count|Inicia sesión para que cuente|Connecte-toi pour qu’il compte|Anmelden, damit sie zählt|Entre para que ele conte|سجّل الدخول ليُحتسب
+This time doesn’t count on the leaderboard yet.|Este tiempo aún no cuenta en la clasificación.|Ce temps ne compte pas encore au classement.|Diese Zeit zählt noch nicht in der Bestenliste.|Este tempo ainda não conta na classificação.|هذا الوقت لا يُحتسب بعد في لوحة الصدارة.
+The server can’t be reached. Try again in a moment.|No se puede conectar con el servidor. Inténtalo en un momento.|Le serveur est injoignable. Réessaie dans un instant.|Der Server ist nicht erreichbar. Versuch es gleich noch einmal.|Não dá para falar com o servidor. Tente de novo daqui a pouco.|يتعذر الوصول إلى الخادم. حاول بعد قليل.
+There is an account with this address already. Log in with your password.|Ya hay una cuenta con esta dirección. Inicia sesión con tu contraseña.|Il y a déjà un compte avec cette adresse. Connecte-toi avec ton mot de passe.|Mit dieser Adresse gibt es schon ein Konto. Melde dich mit deinem Passwort an.|Já existe uma conta com este endereço. Entre com sua senha.|يوجد حساب بهذا العنوان بالفعل. سجّل الدخول بكلمة المرور.
+There is an account with this address already. Log in instead.|Ya hay una cuenta con esta dirección. Inicia sesión.|Il y a déjà un compte avec cette adresse. Connecte-toi plutôt.|Mit dieser Adresse gibt es schon ein Konto. Melde dich damit an.|Já existe uma conta com este endereço. Entre com ela.|يوجد حساب بهذا العنوان بالفعل. سجّل الدخول بدلًا من ذلك.
+That doesn’t look like an email address.|Eso no parece una dirección de correo.|Ça ne ressemble pas à une adresse e-mail.|Das sieht nicht nach einer E-Mail-Adresse aus.|Isso não parece um endereço de e-mail.|هذا لا يبدو عنوان بريد إلكتروني.
+The password needs at least 8 characters.|La contraseña necesita al menos 8 caracteres.|Le mot de passe doit avoir au moins 8 caractères.|Das Passwort braucht mindestens 8 Zeichen.|A senha precisa de pelo menos 8 caracteres.|يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.
+That code is wrong or too old.|Ese código es incorrecto o ha caducado.|Ce code est faux ou trop ancien.|Der Code ist falsch oder zu alt.|Esse código está errado ou venceu.|هذا الرمز خاطئ أو قديم جدًا.
+Too many tries. Wait a few minutes.|Demasiados intentos. Espera unos minutos.|Trop d’essais. Attends quelques minutes.|Zu viele Versuche. Warte ein paar Minuten.|Tentativas demais. Espere alguns minutos.|محاولات كثيرة جدًا. انتظر بضع دقائق.
+The email or the password is wrong.|El correo o la contraseña no son correctos.|L’e-mail ou le mot de passe est faux.|E-Mail oder Passwort ist falsch.|O e-mail ou a senha está errado.|البريد الإلكتروني أو كلمة المرور خطأ.
+Email isn’t set up here yet.|El correo aún no está configurado aquí.|L’e-mail n’est pas encore configuré ici.|E-Mail ist hier noch nicht eingerichtet.|O e-mail ainda não está configurado aqui.|البريد الإلكتروني غير مُعد هنا بعد.
+The email couldn’t be sent. Try again in a moment.|No se pudo enviar el correo. Inténtalo en un momento.|L’e-mail n’a pas pu être envoyé. Réessaie dans un instant.|Die E-Mail konnte nicht verschickt werden. Versuch es gleich noch einmal.|Não deu para enviar o e-mail. Tente de novo daqui a pouco.|تعذر إرسال الرسالة. حاول بعد قليل.
+Log in first.|Inicia sesión primero.|Connecte-toi d’abord.|Melde dich erst an.|Entre primeiro.|سجّل الدخول أولًا.
+You don’t have enough Bikles for that.|No tienes suficientes Bikles para eso.|Tu n’as pas assez de Bikles pour ça.|Dafür hast du nicht genug Bikles.|Você não tem Bikles suficientes para isso.|ليس لديك ما يكفي من Bikles لذلك.
+That can’t be bought right now.|Eso no se puede comprar ahora.|Impossible d’acheter ça pour l’instant.|Das gibt es gerade nicht zu kaufen.|Isso não pode ser comprado agora.|لا يمكن شراء هذا الآن.

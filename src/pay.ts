@@ -1,7 +1,6 @@
-import { DEALS, type Deal } from './deals';
+import { DEALS, type Deal, type Order } from './deals';
 import { langNow } from './lang/lang';
-import { buy, orders, shopState } from './online';
-import type { Wallet } from './wallet';
+import { buy, shopState } from './online';
 
 /**
  * Buying Bikles. You pay on Stripe's page in a tab of its own; this only starts it and then asks the server whether the
@@ -74,25 +73,20 @@ export async function pay(deal: Deal): Promise<{ ok: true; opened: boolean; test
   }
 }
 
-/** Asks for what has been paid, hands it over once, and says what came. */
-export async function collect(wallet: Wallet): Promise<Deal[]> {
-  const came: Deal[] = [];
-  for (const o of await orders()) {
-    const d = wallet.deliver(o);
-    if (d) came.push(d);
-    if (left?.id === o.id) keep(null);
-  }
-  return came;
+/** What the server has just handed over. */
+function collect(orders: Order[]): Deal[] {
+  if (left && orders.some((o) => o.id === left!.id)) keep(null);
+  return orders.flatMap((o) => DEALS.find((d) => d.id === o.deal) ?? []);
 }
 
 /** Keeps looking while a purchase is on its way: every few seconds, and at once when you come back to this tab. */
-export function follow(wallet: Wallet, arrived: (deals: Deal[]) => void): void {
+export function follow(ask: () => Promise<Order[]>, arrived: (deals: Deal[]) => void): void {
   let busy = false;
   const look = async (): Promise<void> => {
     if (busy || !lately()) return;
     busy = true;
     try {
-      const came = await collect(wallet);
+      const came = collect(await ask());
       if (came.length) arrived(came);
     } catch {
       // No connection: the order waits on the server.

@@ -19,13 +19,14 @@ npm start          # the finished game and its leaderboard on http://localhost:8
 - `src/render/backdrop.ts` – the islands and mountains on the horizon. Only drawn, never ridden on. `afloat.ts` has the ships, and the plants and animals in the lakes and shallows; none of it can be bumped into, so it is free to change.
 - `src/render/`, `src/audio/`, `src/input/`, `src/ui/` – what you see, hear, press and click.
 - `src/store.ts`, `src/ghost.ts` – your best times and ghosts, kept in this browser.
-- `src/items.ts` – every item, its rarity, the boxes and their odds. Add an item here and it appears in the garage and the boxes. `src/wallet.ts` – Bikles and what you own, kept in this browser. `src/deals.ts` – what the shop sells, `src/pay.ts` – buying it, `src/market.ts` – the item shop: prices and the eight items of a day, `src/prizes.ts` – what the first ten of a day win.
+- `src/items.ts` – every item, its rarity, the boxes and their odds. Add an item here and it appears in the garage and the boxes. `src/wallet.ts` – Bikles and what you own: a guest's are kept in this browser, everybody else's on the server. `src/deals.ts` – what the shop sells, `src/pay.ts` – buying it, `src/market.ts` – the item shop: prices and the eight items of a day, `src/prizes.ts` – what the first ten of a day win.
 - `src/render/bikes.ts` – the ten bikes. They all ride the same and only look different; `skeleton.ts` has the bones they share, and any paint goes on any bike.
 - `src/render/room.ts` – the vault, the shop, the stage, the box store and the garage: one long building in a scene of its own, and the camera walks from one to the next. The first time any of them is opened, all of it is made ready behind the roller door (`settled` in `main.ts`), so nothing is loaded on the way. While you are in there the map is neither moved nor drawn, and what is out of sight leaves the scene. `src/ui/shop.ts` hangs the buttons on the things in it (`data-pin`).
 - `src/ui/loading.ts` – the loading screen. Choosing a map only works out its picture (`src/gen/look.ts`); the map itself is built once you press Ride.
 - `src/quests.ts` – three quests a day, one from each list. Add one to a list and it takes its turn; `did()` in `main.ts` reports what happens on a ride. `src/ui/pit.ts` draws the pit board they hang on.
 - `src/audio/ui.ts` – the sounds of the menu. Every button makes one: `listen()` in `src/ui/menu.ts` picks it from what the button does, and `data-snd` on a button overrides that. `src/audio/music.ts` is one song for the whole game: riding turns up a band that is always playing along, so it never starts over.
-- `src/replay.ts`, `src/online.ts`, `server/` – the leaderboard.
+- `src/replay.ts`, `src/online.ts`, `server/api.ts` – the leaderboard.
+- `src/account.ts`, `src/ui/login.ts`, `server/accounts.ts`, `server/mail.ts` – logging in, see below.
 - `src/rivals.ts` – which ghosts from the leaderboard you ride against, up to ten a map, kept in this browser. `src/render/ghosts.ts` draws them, your own best and their names. Each ghost wears its rider's own bike, paint, suit, helmet and hat, turned into a hologram by `src/render/hologram.ts`; boosts are left out. The server keeps the outfit a rider last had on (`riders.worn`). They appear the moment you start, on exactly your spot. Names are part of the page, so they keep their size and stay out of the motion blur; they stack instead of covering each other, and fade when the ghost is far away or something solid is in between.
 - `src/settings.ts` – every setting and its default, `src/ui/options.ts` – the page they are on, in four tabs. `src/ui/choose.ts` is the chooser used in place of the browser's own lists. `src/render/pacer.ts` keeps to the frame limit.
 - `src/ui/finish.ts` – what the menu after a run works out: the riders around you and the gaps to your best and to the ghosts. `src/ui/trace.ts` draws the way you went on the map picture.
@@ -64,9 +65,23 @@ The game sends the button presses of a run, not a time. The server rides them ag
 
 One small Node 24 server and a SQLite file (`data/bikle.db`) are all it needs. Settings: `PORT` (8080), `BIKLE_DB` (where the file goes), `TRUST_PROXY=1` when it runs behind a proxy.
 
+## Accounts
+
+Anybody can ride as a guest. A guest's times don't count on the leaderboard, and a guest can't open boxes or buy anything; the menu after a run offers to log in, and that run is sent as soon as they do. People log in with Google, or with an email address and a password. New addresses and forgotten passwords are checked with a six-digit code by email.
+
+The browser keeps a random number in a cookie that scripts can't read; the server stores only its hash, and passwords only salted and slow (scrypt). Bikles and items of an account live in the `wallets` table and change on the server only: it draws what is in a box, and it keeps the prices. It pays each quest once a day, but takes the browser's word that the quest is done. A new account gets the Bikles the guest had, up to 500 (`BRING`), and no items, because anybody can edit those in their browser.
+
+While developing, no setup is needed: codes are shown in the game itself instead of being sent. For the real thing, copy `.env.example` to `.env` and fill in:
+
+- `MAIL_HOST`, `MAIL_USER`, `MAIL_PASS`: the game's own email account. With Gmail that is an app password, not the normal one.
+- `GOOGLE_ID`, `GOOGLE_SECRET`: a web client from console.cloud.google.com, with `https://YOUR-ADDRESS/api/google/back` (and `http://localhost:5178/api/google/back` for trying it out) as redirect addresses.
+- `PUBLIC_URL`: the game's address, only on the internet. It must be `https`, so that the cookie is never sent in the open.
+
+Before publishing, the game also needs terms, a privacy page and a way to delete an account.
+
 ## Items and boxes
 
-Items only change how things look. The game shows the exact odds from `src/items.ts`. Patterns are drawn by the shader in `src/render/skins.ts`, hats are built in `src/render/hats.ts`. The wallet lives in the browser, so somebody determined can edit their own; it gives no advantage on the leaderboard.
+Items only change how things look. The game shows the exact odds from `src/items.ts`. Patterns are drawn by the shader in `src/render/skins.ts`, hats are built in `src/render/hats.ts`. A guest's wallet lives in the browser, so somebody determined can edit their own; it gives no advantage, and only they see it.
 
 Bikles (`bolts` in the code): a new rider starts with 100, a quest pays 20, and finishing a map pays nothing. The first three on a map of the day win 1,100, 600 and 300, and places 4 to 10 win 100 each, once, after that day is over. The server decides who they are, and the game collects the prize the next time it is opened.
 
@@ -84,7 +99,7 @@ Bikles and boxes are sold through Stripe Checkout. The player pays on Stripe's p
 4. Start with a test key (`rk_test_...`) and the card 4242 4242 4242 4242, any later date, any three digits. The shop then says that it is in test mode. A live key (`rk_live_...`) takes real money.
 5. On the internet, also set `PUBLIC_URL`, and add a webhook to `/api/stripe` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`, with its secret in `STRIPE_WEBHOOK_SECRET`.
 
-Before taking real money, the game needs terms, a privacy page and a way to ask for a refund. Some countries have rules for paid boxes with random contents. What was bought is kept by the server, but the wallet is still in the browser: clearing the browser's data loses it.
+Before taking real money, the game needs terms, a privacy page and a way to ask for a refund. Some countries have rules for paid boxes with random contents. Only somebody who is logged in can buy, so what was bought is on the server and never lost with the browser's data.
 
 ## Flips
 

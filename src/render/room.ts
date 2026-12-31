@@ -201,9 +201,10 @@ class Ware {
   update(time: number, dt: number, hot: boolean): void {
     this.lift += ((hot ? 1 : 0) - this.lift) * (1 - Math.exp(-12 * dt));
     // Bottles, spools and clothes have a front. Bikes and wheels go round, and quicker when you look at them.
+    // The angle is added up step by step: time multiplied by a speed that changes would throw it about.
     const { slot } = this.item;
     if (slot === 'boost') this.turn.rotation.y = Math.sin(time * 0.8 + this.angle) * 0.3;
-    else if (slot !== 'model' && slot !== 'bike' && slot !== 'wheels') this.turn.rotation.y = 0.35 + Math.sin(time * (0.55 + this.lift * 0.9) + this.angle) * (0.55 + this.lift * 0.35);
+    else if (slot !== 'model' && slot !== 'bike' && slot !== 'wheels') this.turn.rotation.y = 0.35 + Math.sin((this.angle += dt * (0.55 + this.lift * 0.9))) * (0.55 + this.lift * 0.35);
     else this.turn.rotation.y = this.angle += dt * (0.35 + this.lift * 1.5);
     this.turn.position.y = 0.055 + this.lift * 0.05 * this.size + (this.size > 1.5 ? 0.04 + Math.sin(time * 1.6) * 0.03 : 0);
     this.turn.scale.setScalar(1 + this.lift * 0.09);

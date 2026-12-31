@@ -30,7 +30,7 @@ import { roadLine, type Look } from './gen/look';
 import { Loader, type Loaded } from './loader';
 import { LoadingScreen } from './ui/loading';
 import { KeyTrack } from './keylog';
-import { ghostOf, sender, submit, winnings, type Row } from './online';
+import { LoggedOut, ghostOf, submit, type Row } from './online';
 import { loadQuests, type Deed } from './quests';
 import { InputLog, MAX_TICKS } from './replay';
 import { picksOn, togglePick, type Pick } from './rivals';
@@ -41,7 +41,7 @@ import { clamp } from './sim/dmath';
 import { BikeSim, BikeState, Ev } from './sim/bike';
 import { quantise, type SimInput } from './sim/input';
 import { DT } from './sim/tuning';
-import { BOXES, RARITIES } from './items';
+import { BOXES, RARITIES, packWorn } from './items';
 import { wares } from './market';
 import { FilmBar, PACES } from './ui/film';
 import type { Finished } from './ui/finish';
@@ -49,6 +49,7 @@ import { follow } from './pay';
 import { Menu, timeText } from './ui/menu';
 import { BOLT } from './ui/shop';
 import type { Line } from './ui/trace';
+import { Account } from './account';
 import { loadWallet, wornBy } from './wallet';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -140,7 +141,9 @@ async function boot(): Promise<void> {
   const sound = new Sound();
   const mix = (): void => sound.mix({ ...settings, music: settings.musicOn ? settings.music : 0 });
   mix();
-  const quests = loadQuests((n) => wallet.gain(n));
+  const account = new Account(wallet, settings, () => saveSettings(settings));
+  const quests = loadQuests((n, day, which) => account.earn(n, day, which));
+  account.quests = quests;
   const input = new Input(settings, canvas);
   mountTouch($('touch'), input);
 
@@ -662,6 +665,7 @@ async function boot(): Promise<void> {
     input,
     {
       wallet,
+      account,
       quests,
       sound: (name, rate) => sound.ui(name, rate),
       rev: () => {
@@ -701,7 +705,10 @@ async function boot(): Promise<void> {
       play,
       restart,
       leave,
-      changed: applySettings,
+      changed: () => {
+        applySettings();
+        account.renamed();
+      },
       choose: (spec) => void choose(spec),
       picture: (spec) => loader.picture(spec),
       toggleGhost: (spec, row) => {
@@ -719,7 +726,27 @@ async function boot(): Promise<void> {
     },
     picked,
   );
-  follow(wallet, (deals) => menu.arrived(deals));
+  let looks = '';
+  account.changed = (who) => {
+    const now = packWorn(wallet.data.worn);
+    if (now !== looks) {
+      looks = now;
+      dress();
+      if (furnished) room().hang(wallet.data.worn);
+    }
+    menu.known(who);
+  };
+  const way = new URLSearchParams(location.search).get('login'); // Google sent somebody back, but not logged in
+  if (way !== null) history.replaceState(null, '', location.pathname + location.hash);
+  account.returned();
+  /** Asks who this is, now or as soon as there is a connection. */
+  const meet = (): void => void account.load().then(() => way !== null && !account.me && menu.login(way === 'password' ? 'There is an account with this address already. Log in with your password.' : 'Logging in with Google didn’t work. Try again.'), () => setTimeout(meet, 20000));
+  meet();
+  follow(async () => {
+    const { came, won } = await account.sync();
+    if (won.length) menu.award(won);
+    return came;
+  }, (deals) => menu.arrived(deals));
 
   let wasLocked = false;
   let fullAt = -Infinity; // when full screen was last switched with a key
@@ -787,7 +814,7 @@ async function boot(): Promise<void> {
       if (e.code === 'Escape') sound.ui('back'), back();
       return;
     }
-    const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
+    const typing = e.target instanceof HTMLInputElement && !['checkbox', 'range'].includes(e.target.type);
     const bound = ACTIONS.some((a) => settings.bindings.keys[a].includes(e.code));
     if (film && filmKey(e.code)) return e.preventDefault();
     if (e.code === 'F11' || (e.code === 'KeyF' && !typing && !bound)) fullAt = performance.now();
@@ -800,12 +827,13 @@ async function boot(): Promise<void> {
 
   // --- Replays ---
   const outOfMenu = input.onMenu;
-  input.onMenu = (m): void => {
+  input.onMenu = (m, again): void => {
     if (loading.open) {
       if (m === 'back' || m === 'ok') sound.ui('back'), back();
       return;
     }
-    if (!film) return outOfMenu(m);
+    if (!film) return outOfMenu(m, again);
+    if (again) return;
     if (m === 'ok') toggleFilm();
     else if (m === 'back') {
       sound.ui('back');
@@ -940,17 +968,20 @@ async function boot(): Promise<void> {
   const NAMES = ['', '', 'Double ', 'Triple ', 'Quad '];
 
   /** Send a finished run to the leaderboard, if it is your fastest there. Resolves to what went wrong, or nothing. */
-  sender.who = () => ({ name: settings.name, paint: settings.paint, worn: wallet.data.worn });
   const sendTime = async (ticks: number): Promise<string> => {
     const { spec } = cur;
-    const have = resultOf(spec)?.posted;
+    const { me } = account;
+    if (!me) return ''; // the menu says how to make it count
+    const known = resultOf(spec);
+    const have = known?.by === me.id ? known.posted : 0;
     if (have && have <= ticks) return '';
     if (ticks > MAX_TICKS) return `Only runs under ${(MAX_TICKS * DT) / 60} minutes go on the leaderboard.`;
     try {
-      markPosted(spec, (await submit(spec, sender.who()!, presses.save())).best);
+      markPosted(spec, (await submit(spec, presses.save())).best, me.id);
       return '';
     } catch (e) {
       const { name, message } = e as Error;
+      if (e instanceof LoggedOut) return account.gone(), '';
       return e instanceof TypeError || name === 'TimeoutError' ? 'The leaderboard can’t be reached. Your time is saved here.' : message;
     }
   };
@@ -958,10 +989,10 @@ async function boot(): Promise<void> {
   /** Prizes of days that are over. Asked for while the start screen is open, until the server has settled yesterday. */
   let askAt = 0;
   const claim = async (): Promise<void> => {
-    if (wallet.data.prized >= today() - 1 || performance.now() < askAt) return;
+    if (!account.me || wallet.data.prized >= today() - 1 || performance.now() < askAt) return;
     askAt = performance.now() + 60000;
     try {
-      const won = wallet.prize(await winnings());
+      const { won } = await account.sync();
       if (won.length) menu.award(won);
     } catch {
       // No leaderboard right now: ask again in a while.
@@ -1048,7 +1079,7 @@ async function boot(): Promise<void> {
           break;
         case Ev.Finish: {
           const { spec } = cur;
-          const before = addRun(spec, v, () => recorder.save(), () => presses.save());
+          const before = addRun(spec, v, () => recorder.save(), () => presses.save(), account.me?.id);
           const record = !before || v < before;
           const place = resultOf(spec)!.times.indexOf(v) + 1;
           const note = !before

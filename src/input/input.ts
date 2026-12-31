@@ -7,6 +7,10 @@ import { ACTIONS, type Action, padStyle, type PadStyle } from './bindings';
 export type MenuMove = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabLeft' | 'tabRight' | 'square' | 'slower' | 'faster';
 const MENU_BUTTONS: [number, MenuMove][] = [[0, 'ok'], [1, 'back'], [2, 'square'], [4, 'tabLeft'], [5, 'tabRight'], [6, 'slower'], [7, 'faster'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
 
+// Held down, a direction goes on by itself. Milliseconds.
+const HOLD_FIRST = 380; // before it begins to
+const HOLD_NEXT = 110; // from one step to the next
+
 /** A stick pushed while the settings wait for a control: 0 is the left one, 1 the right. */
 export interface Push { stick: number; way: 'forward' | 'back' | 'side' }
 
@@ -37,8 +41,8 @@ export class Input {
   onDevice: () => void = () => {};
   /** Rumbling made the controller drop out, so vibration has just been turned off. */
   onShaky: () => void = () => {};
-  /** Controller buttons while a menu is open. */
-  onMenu: (move: MenuMove) => void = () => {};
+  /** Controller buttons while a menu is open. `again` if it only comes from holding a direction. */
+  onMenu: (move: MenuMove, again?: boolean) => void = () => {};
   /** When set, the next key, button or push of a stick goes here instead of the game. */
   capture: ((code: string | null, button: number, push?: Push) => void) | null = null;
   enabled = false;
@@ -52,6 +56,8 @@ export class Input {
   /** Buttons that were down when play began do nothing until let go. */
   private readonly padMuted = new Array<boolean>(20).fill(false);
   private menuStick = 0;
+  /** The direction being held in a menu, the button it is on (-1: the stick), and when it counts again. */
+  private hold: { move: MenuMove; button: number; at: number } | null = null;
   /** Which sticks are pushed away from the middle, so that holding one counts once. */
   private readonly pushed = [false, false];
   private jumpTap = false;
@@ -131,6 +137,7 @@ export class Input {
     this.stickX = this.stickY = this.triggerBrake = this.triggerGas = 0;
     this.sticks.fill(0);
     this.menuStick = this.turn = 0;
+    this.hold = null;
   }
 
   private usePad(now: number): void {
@@ -242,7 +249,7 @@ export class Input {
       if (!now) this.padMuted[i] = false;
       if (fresh) {
         if (this.capture) this.capture(null, i);
-        else if (!this.enabled) for (const [b, move] of MENU_BUTTONS) if (b === i) this.onMenu(move);
+        else if (!this.enabled) for (const [b, move] of MENU_BUTTONS) if (b === i) this.menuPress(move, i, time);
         this.usePad(time);
       }
     }
@@ -270,12 +277,13 @@ export class Input {
       if (far > 0.6 || far < 0.3) this.pushed[i] = far > 0.6;
       if (fresh) this.capture?.(null, -1, { stick: i, way: Math.abs(x) >= Math.abs(y) ? 'side' : y < 0 ? 'forward' : 'back' });
     }
-    if (!this.enabled) {
-      const y = p.axes[1] ?? 0;
-      const push = Math.abs(y) > 0.6 ? Math.sign(y) : Math.abs(y) < 0.3 ? 0 : this.menuStick;
-      if (push !== this.menuStick && push !== 0 && !this.capture) this.onMenu(push < 0 ? 'up' : 'down');
-      this.menuStick = push;
-    }
+    // Followed while riding too: a stick that is still pushed when a menu opens was meant for the bike.
+    const y = p.axes[1] ?? 0;
+    const push = Math.abs(y) > 0.6 ? Math.sign(y) : Math.abs(y) < 0.3 ? 0 : this.menuStick;
+    const moved = push !== this.menuStick;
+    this.menuStick = push;
+    if (moved && push !== 0 && !this.enabled && !this.capture) this.menuPress(push < 0 ? 'up' : 'down', -1, time);
+    this.menuHold(time);
     if (used || this.stickX !== 0 || this.stickY !== 0 || lx !== 0 || ly !== 0) this.usePad(time);
     const k = 3.4 * this.settings.padLook * dt;
     this.lookX -= lx * Math.abs(lx) * k;
@@ -284,6 +292,21 @@ export class Input {
     this.triggerGas = p.buttons[this.settings.bindings.pad.forward]?.value ?? 0;
     if (this.padMuted[this.settings.bindings.pad.back]) this.triggerBrake = 0;
     if (this.padMuted[this.settings.bindings.pad.forward]) this.triggerGas = 0;
+  }
+
+  private menuPress(move: MenuMove, button: number, time: number): void {
+    // Only the directions of the D-pad and the stick go on when held.
+    if (button < 0 || (button >= 12 && button <= 15)) this.hold = { move, button, at: time + HOLD_FIRST };
+    this.onMenu(move);
+  }
+  private menuHold(time: number): void {
+    const h = this.hold;
+    if (!h) return;
+    if (this.enabled || this.capture || !(h.button < 0 ? this.menuStick !== 0 : this.padAny[h.button])) this.hold = null;
+    else if (time >= h.at) {
+      h.at = time + HOLD_NEXT;
+      this.onMenu(h.move, true);
+    }
   }
 
   private axis(v: number, dead: number): number {

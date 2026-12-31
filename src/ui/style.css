@@ -350,6 +350,49 @@ body:has(#menu[hidden]) #tools, body:has(#menu.leaving) #tools { display: none; 
 #menu:not([data-page=home]) #brand em { display: flex; }
 body:has(#sheet:empty) #brand { opacity: .5; pointer-events: none; }
 
+/* Logging in: what it is good for on the left, the way in on the right */
+#menu[data-page=login] { justify-content: center; padding-inline: 16px; }
+#menu[data-page=login]::before { background: #241a2aa6; }
+[data-page=login] .sheet { width: min(780px, 100%); display: grid; grid-template-columns: 330px 1fr; min-height: min(490px, 100%); }
+[data-page=login] .sheet.in { animation-name: rise; }
+.why { position: relative; background: var(--ink) radial-gradient(#ffb5341f 2px, #0000 2.6px) 0 0 / 17px 17px; color: var(--bone); padding: 30px 26px 34px; display: flex; flex-direction: column; }
+.why::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 12px; background: conic-gradient(var(--gold) 25%, var(--ink) 0 50%, var(--gold) 0 75%, var(--ink) 0) 0 0 / 12px 12px; }
+.why .logo { justify-content: flex-start; }
+.why h2 { margin: auto 12px 14px 0; font-size: 38px; font-weight: 800; letter-spacing: -.035em; line-height: 1; }
+.why ul { list-style: none; margin: 0 12px 0 0; padding: 0; display: grid; gap: 11px; font-size: 15px; font-weight: 600; line-height: 1.25; }
+.why li { display: flex; align-items: center; gap: 10px; }
+.why li .ico { color: var(--gold); font-size: 19px; }
+.door { position: relative; padding: 30px 28px 18px; display: flex; flex-direction: column; justify-content: center; gap: 10px; overflow-y: auto; min-width: 0; }
+.door > .x { position: absolute; top: 14px; right: 14px; background: #241a2a14; color: var(--ink); }
+.door > .x:hover { background: var(--red); color: #fff; }
+.door h2 { margin: 0 44px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.door p { margin: 0; font-size: 15px; font-weight: 600; color: var(--soft); overflow-wrap: anywhere; }
+.door p b { color: var(--ink); }
+.door .test { background: #ffb53433; border-radius: 10px; padding: 8px 12px; }
+.door .test b { user-select: text; -webkit-user-select: text; }
+.door form { display: grid; gap: 11px; }
+.door label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; }
+.door small { font-size: 13px; font-weight: 500; color: var(--soft); }
+.door input { font: inherit; font-size: 17px; font-weight: 600; width: 100%; background: #fff; color: var(--ink); border: 2.5px solid var(--line); border-radius: 12px; padding: 9px 13px 10px; user-select: text; -webkit-user-select: text; }
+.door input:focus { outline: 0; border-color: var(--ink); }
+.door .code { font-size: 27px; font-weight: 800; letter-spacing: .3em; text-align: center; }
+.door .btn { padding-block: 11px 12px; font-size: 17px; }
+.door .btn.main { font-size: 21px; margin-top: 2px; }
+.door .note { min-height: 20px; color: #b1351f; }
+.link { border: 0; background: none; padding: 3px; font-size: 14px; font-weight: 700; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+.link:hover { color: var(--ink); }
+/* A guest has a way in where the name would be */
+.tool.enter { background: var(--gold); }
+.tool.enter:hover { background: #ffc65f; }
+#tools.guest .name, #tools:not(.guest) .enter { display: none; }
+body:has(#menu[data-page=login]) .enter { display: none; }
+.guest-run { background: #ffb53433; border-radius: 12px; padding: 10px 12px 13px; margin-bottom: 9px; display: grid; gap: 8px; }
+.guest-run p { margin: 0; font-size: 14px; font-weight: 700; }
+.till > [hidden] { display: none; }
+.till > .note { color: var(--bone); text-align: center; min-height: 0; }
+@media (max-width: 760px) { [data-page=login] .sheet { grid-template-columns: 1fr; width: min(420px, 100%); } .why { display: none; } .door { padding: 24px 20px 14px; } }
+@media (max-height: 560px) { .door { justify-content: flex-start; padding-block: 16px 8px; gap: 7px; } .why { padding-block: 18px; } .why h2 { font-size: 28px; } .why li:last-child { display: none; } }
+
 /* The pit board, on its two posts at the side of the track */
 #pit { display: none; zoom: var(--z); position: absolute; z-index: 1; right: 22px; bottom: 0; width: 292px; padding-bottom: 24px; rotate: 1.2deg; transform-origin: 50% 100%; }
 .board { position: relative; z-index: 1; background: #1c1520; border: 4px solid var(--gold); border-radius: 13px; box-shadow: 0 0 0 3px var(--ink), 0 7px 0 3px #120c16; padding: 7px 9px 9px; }
@@ -788,7 +831,7 @@ body.touching .time b { font-size: 30px; }
   .logo { font-size: 32px; }
   #brand button { padding: 5px 11px 13px 10px; }
   #brand em { top: calc(100% + 5px); left: 0; border-left: 3px solid var(--ink); border-radius: 10px; font-size: 12px; padding: 2px 8px 3px 4px; }
-  .tool.name span { display: none; }
+  .tool.name span, .tool.enter span { display: none; }
   .toast { font-size: 13px; padding: 5px 10px 7px; }
   .split { display: block; overflow-y: auto; }
   .maps { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 2px solid var(--line); padding: 12px; }
@@ -833,6 +876,9 @@ body.touching .time b { font-size: 30px; }
 }
 @media (max-width: 480px) {
   .tool.full, .tool.music, .tool.name { display: none; }
+  /* Makes room for the way in; the counter itself opens the shop too */
+  #tools.guest .more { display: none; }
+  #tools.guest .purse { border-radius: 12px; border-right-width: 3px; }
   .tool { padding: 0 9px; }
   .bind { grid-template-columns: 1fr 84px 84px; }
   .bind > :nth-child(3) { display: none; }
@@ -898,7 +944,7 @@ body.touching .time b { font-size: 30px; }
   .btn.main { font-size: 20px; padding: 6px 14px 8px; }
   .btn { padding: 5px 10px 6px; font-size: 14px; }
   .bar { min-height: 0; padding-block: 5px 13px; }
-  .tool.name span { display: none; }
+  .tool.name span, .tool.enter span { display: none; }
   .grid { grid-template-columns: repeat(5, 1fr); gap: 7px; }
   .now { padding: 5px 14px 6px; font-size: 15px; }
   #menu[data-page=boxes] { padding: 10px 14px; }

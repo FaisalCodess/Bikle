@@ -42,7 +42,7 @@ export class Quests {
   private day = 0;
   private dirty = false;
 
-  constructor(saved: Partial<Saved> | null, private readonly pay: (n: number) => void, private readonly store: (s: Saved) => void = () => {}, private readonly now: () => number = today) {
+  constructor(saved: Partial<Saved> | null, private readonly pay: (n: number, day: number, which: number[]) => void, private readonly store: (s: Saved) => void = () => {}, private readonly now: () => number = today) {
     const day = saved?.day;
     if (typeof day === 'number' && Number.isInteger(day) && day > 0) {
       this.set(day);
@@ -63,11 +63,12 @@ export class Quests {
   turn(): boolean {
     const day = this.now();
     if (day === this.day) return false;
-    const owed = this.list.reduce((s, q, i) => s + (this.ready(i) ? q.pay : 0), 0);
+    const [was, which] = [this.day, this.list.map((_, i) => i).filter((i) => this.ready(i))];
+    const owed = which.reduce((s, i) => s + this.list[i].pay, 0);
     this.set(day);
     this.dirty = true;
     this.flush();
-    if (owed) this.pay(owed);
+    if (owed) this.pay(owed, was, which);
     return true;
   }
 
@@ -104,8 +105,20 @@ export class Quests {
     this.got[i] = true;
     this.dirty = true;
     this.flush();
-    this.pay(this.list[i].pay);
+    this.pay(this.list[i].pay, this.day, [i]);
     return this.list[i].pay;
+  }
+
+  /** These have been paid already, perhaps on another computer. */
+  paid(day: number, which: number[]): void {
+    if (day !== this.day) return;
+    for (const i of which) {
+      if (!this.list[i] || this.got[i]) continue;
+      this.got[i] = true;
+      this.done[i] = this.list[i].goal;
+      this.dirty = true;
+    }
+    this.flush();
   }
 
   /** Write it down. Riding changes the numbers all the time, so that waits for a quiet moment. */
@@ -116,7 +129,7 @@ export class Quests {
   }
 }
 
-export function loadQuests(pay: (n: number) => void): Quests {
+export function loadQuests(pay: (n: number, day: number, which: number[]) => void): Quests {
   let saved: Partial<Saved> | null = null;
   try {
     saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null;
