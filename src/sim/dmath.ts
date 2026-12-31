@@ -43,3 +43,41 @@ export function sampleCurve(curve: readonly number[], x: number): number {
   }
   return curve[n - 1];
 }
+
+/** Compass heading of a direction: 0 faces +Z, positive turns towards +X. Identical in every browser. */
+export function heading(dx: number, dz: number): number {
+  const a = Math.abs(dx);
+  const b = Math.abs(dz);
+  const hi = Math.max(a, b);
+  if (hi === 0) return 0;
+  // Two Newton steps on sin(h - atan) from a rough start are exact enough and use only plain arithmetic.
+  const r = Math.min(a, b) / hi;
+  let t = r * (0.7853981633974483 + 0.273 * (1 - r));
+  for (let i = 0; i < 2; i++) t -= dsin(t) * hi - dcos(t) * Math.min(a, b) === 0 ? 0 : (dsin(t) * hi - dcos(t) * Math.min(a, b)) / (dcos(t) * hi + dsin(t) * Math.min(a, b));
+  if (a > b) t = 1.5707963267948966 - t;
+  if (dz < 0) t = 3.141592653589793 - t;
+  return dx < 0 ? -t : t;
+}
+
+export const datan2 = (y: number, x: number): number => heading(y, x);
+export const dasin = (s: number): number => heading(s, Math.sqrt(Math.max(0, 1 - s * s)));
+
+const LN2 = 0.6931471805599453;
+/** `x` to the power `p`, for x of zero or more. */
+export function dpow(x: number, p: number): number {
+  if (x <= 0) return 0;
+  let k = 0;
+  while (x > 1.4142135623730951) (x /= 2), k++;
+  while (x < 0.7071067811865476) (x *= 2), k--;
+  const t = (x - 1) / (x + 1);
+  const t2 = t * t;
+  const ln = 2 * t * (1 + t2 * (1 / 3 + t2 * (1 / 5 + t2 * (1 / 7 + t2 * (1 / 9 + t2 * (1 / 11 + t2 / 13)))))) + k * LN2;
+  const y = p * ln;
+  let n = Math.floor(y / LN2 + 0.5);
+  const r = y - n * LN2;
+  let e = 1;
+  for (let i = 12; i > 0; i--) e = 1 + (e * r) / i;
+  for (; n > 0; n--) e *= 2;
+  for (; n < 0; n++) e /= 2;
+  return e;
+}

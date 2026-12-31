@@ -252,17 +252,4 @@ export function radiusAt(p: ArrayLike<number>, i: number): number {
   return area < 1e-6 ? 1e6 : l / (2 * area);
 }
 
-/** Compass heading of a direction: 0 faces +Z, positive turns towards +X. Identical in every browser. */
-export function heading(dx: number, dz: number): number {
-  const a = Math.abs(dx);
-  const b = Math.abs(dz);
-  const hi = Math.max(a, b);
-  if (hi === 0) return 0;
-  // Two Newton steps on sin(h - atan) from a rough start are exact enough and use only plain arithmetic.
-  const r = Math.min(a, b) / hi;
-  let t = r * (0.7853981633974483 + 0.273 * (1 - r));
-  for (let i = 0; i < 2; i++) t -= dsin(t) * hi - dcos(t) * Math.min(a, b) === 0 ? 0 : (dsin(t) * hi - dcos(t) * Math.min(a, b)) / (dcos(t) * hi + dsin(t) * Math.min(a, b));
-  if (a > b) t = 1.5707963267948966 - t;
-  if (dz < 0) t = 3.141592653589793 - t;
-  return dx < 0 ? -t : t;
-}
+export { heading } from '../sim/dmath';

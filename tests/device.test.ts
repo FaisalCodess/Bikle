@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Input } from '../src/input/input';
 import { defaultBindings } from '../src/input/bindings';
-import type { Settings } from '../src/settings';
+import { defaults, type Settings } from '../src/settings';
 
 type Pad = { vibrationActuator?: unknown; id: string; connected: boolean; timestamp: number; axes: number[]; buttons: { value: number }[] };
 const makePad = (id = 'Wireless Controller (054c)'): Pad =>
@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.stubGlobal('HTMLInputElement', class {});
   vi.stubGlobal('navigator', { getGamepads: () => pads });
   vi.stubGlobal('performance', { now: () => now });
-  input = new Input({ bindings: defaultBindings(), lookSpeed: 1, swapSticks: false, invertY: false } as Settings, { addEventListener: () => {} } as unknown as HTMLElement);
+  input = new Input({ ...defaults(), bindings: defaultBindings() } as Settings, { addEventListener: () => {} } as unknown as HTMLElement);
   input.enabled = true;
   on.gamepadconnected({ gamepad: pads[0] });
   wait(2000);
@@ -91,7 +91,7 @@ it('lets go of the buttons of a controller that is gone, then shows the keyboard
 });
 
 const shaky = (): Settings => {
-  const settings = { bindings: defaultBindings(), lookSpeed: 1, vibration: true } as Settings;
+  const settings = { ...defaults(), bindings: defaultBindings() } as Settings;
   input = new Input(settings, { addEventListener: () => {} } as unknown as HTMLElement);
   pads[0].vibrationActuator = { playEffect: () => Promise.resolve() };
   on.gamepadconnected({ gamepad: pads[0] });

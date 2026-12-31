@@ -6,7 +6,19 @@ const damp = (a: number, b: number, rate: number, dt: number): number => a + (b 
 
 const [from, to] = [new THREE.Vector3(), new THREE.Vector3()];
 
-export const CAMERA = { distance: 5.2, height: 2.4, fov: 64, fovGain: 26, follow: 6, shake: 1 };
+export const CAMERA = { fov: 64, widest: 122, fovGain: 26, follow: 6, shake: 1 };
+
+/** How far the camera stays behind, in metres, and how far down it looks, for every step of the zoom. */
+export const ZOOMS: readonly [distance: number, tilt: number][] = [[3.1, 0.12], [4.1, 0.16], [5.2, 0.2], [6.6, 0.225], [8.6, 0.25], [11.2, 0.28], [14.6, 0.32], [19, 0.37]];
+export const NORMAL_ZOOM = 3;
+
+/** What the camera asks the world. */
+export interface Sight {
+  /** How far you get from one point towards another before something is in the way. */
+  clear(from: THREE.Vector3, to: THREE.Vector3): number;
+  /** How far up it is to a ceiling, or Infinity. */
+  above(p: THREE.Vector3): number;
+}
 
 /** Chase stays right behind the bike, whatever you do with the mouse or the stick. Free is turned by you and stays where you point it. */
 export type CameraMode = 'chase' | 'free';
@@ -17,6 +29,10 @@ export class ChaseCamera {
   private yaw = 0;
   private lookYaw = 0;
   private lookPitch = 0;
+  /** One of the steps in ZOOMS, counted from 1. */
+  zoom = NORMAL_ZOOM;
+  private distance = ZOOMS[NORMAL_ZOOM - 1][0];
+  private tilt = ZOOMS[NORMAL_ZOOM - 1][1];
   private mode: CameraMode = 'chase';
   /** On its way back behind the bike because you asked. */
   private homing = false;
@@ -24,6 +40,8 @@ export class ChaseCamera {
   private loose = 0;
   /** How much of the distance to the bike is free of walls. */
   private room = 1;
+  /** How far it ducks under a ceiling, in metres. */
+  private duck = 0;
   private y = 0;
   private lead = 0;
   private pace = 0;
@@ -31,6 +49,7 @@ export class ChaseCamera {
   private shake = 0;
   private time = 0;
   private push = 0;
+  private wide = CAMERA.fov;
   private fresh = true;
 
   reset(): void {
@@ -38,6 +57,7 @@ export class ChaseCamera {
     this.lookYaw = this.lookPitch = this.shake = 0;
     this.homing = false;
     this.room = 1;
+    this.duck = 0;
   }
   kick(amount: number): void {
     this.shake = Math.min(1, this.shake + amount);
@@ -53,8 +73,7 @@ export class ChaseCamera {
     this.lookYaw -= Math.round(this.lookYaw / (Math.PI * 2)) * Math.PI * 2;
   }
 
-  /** `clear` says how far the camera can get from the bike before something is in the way. */
-  update(s: BikeState, dt: number, ground: (x: number, z: number) => number, mode: CameraMode, clear: (from: THREE.Vector3, to: THREE.Vector3) => number): void {
+  update(s: BikeState, dt: number, ground: (x: number, z: number) => number, mode: CameraMode, sight: Sight): void {
     if (mode !== this.mode) {
       this.mode = mode;
       if (mode === 'chase') this.recentre();
@@ -70,6 +89,7 @@ export class ChaseCamera {
       this.y = s.y;
       this.pace = fast;
       this.lead = 0;
+      [this.distance, this.tilt] = ZOOMS[this.zoom - 1];
     }
     // Follow where the bike is travelling, leaning towards where it is turning.
     const want = s.heading + clamp(s.yawVel * 0.12, -0.22, 0.22);
@@ -90,9 +110,11 @@ export class ChaseCamera {
       if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) < 0.01) this.homing = false;
     }
 
-    const dist = CAMERA.distance + this.pace * 0.9 + (s.boosting ? 0.5 : 0);
+    this.distance = damp(this.distance, ZOOMS[this.zoom - 1][0], 9, dt);
+    this.tilt = damp(this.tilt, ZOOMS[this.zoom - 1][1], 9, dt);
+    const dist = this.distance + this.pace * 0.9 + (s.boosting ? 0.5 : 0);
     const yaw = this.yaw + this.lookYaw;
-    const pitch = 0.2 + this.lookPitch - this.pace * 0.03;
+    const pitch = this.tilt + this.lookPitch - this.pace * 0.03;
     const cp = Math.cos(pitch);
     const cam = this.camera;
     const tx = s.x;
@@ -100,16 +122,24 @@ export class ChaseCamera {
     const ty = this.y + 1.25;
     let px = tx - Math.sin(yaw) * cp * dist;
     let pz = tz - Math.cos(yaw) * cp * dist;
-    let py = ty + Math.sin(pitch) * dist + (CAMERA.height - 2.4);
-    py = Math.max(py, ground(px, pz) + 0.55, ground((px + tx) / 2, (pz + tz) / 2) + 0.7);
-    if (this.loose > 0.01) {
+    let py = ty + Math.sin(pitch) * dist;
+    py = Math.max(py, ground(px, pz) + 0.55);
+    for (let k = 0.25; k < 1; k += 0.25) py = Math.max(py, ground(lerp(tx, px, k), lerp(tz, pz, k)) + 0.7);
+    // In a cave or a barn it stays under the roof: lower first, and closer if that isn't enough.
+    from.set(tx, Math.min(ty, s.y + 1.25), tz);
+    let lid = Infinity;
+    for (let k = 0; k <= 1; k += 0.2) lid = Math.min(lid, sight.above(to.set(lerp(tx, px, k), from.y, lerp(tz, pz, k))));
+    const duck = lid < Infinity ? clamp(py - (from.y + Math.max(0.1, lid - 0.8)), 0, Math.max(0, py - from.y)) : 0;
+    this.duck = damp(this.duck, duck, duck > this.duck ? 30 : 3, dt);
+    py -= this.duck;
+    const wary = lid < Infinity ? 1 : this.loose;
+    let room = 1;
+    if (wary > 0.01) {
       // Where you point it can be inside a wall or a hill: come closer instead.
-      from.set(tx, ty, tz);
       to.set(px, py, pz);
-      const far = from.distanceTo(to);
-      const room = lerp(1, clamp((clear(from, to) - 0.35) / far, 0.18, 1), this.loose);
-      this.room = room < this.room ? damp(this.room, room, 30, dt) : damp(this.room, room, 3, dt);
-    } else this.room = 1;
+      room = lerp(1, clamp((sight.clear(from, to) - 0.35) / from.distanceTo(to), 0.18, 1), wary);
+    }
+    this.room = damp(this.room, room, room < this.room ? 30 : 3, dt);
     px = tx + (px - tx) * this.room;
     py = ty + (py - ty) * this.room;
     pz = tz + (pz - tz) * this.room;
@@ -121,9 +151,10 @@ export class ChaseCamera {
     cam.lookAt(tx + Math.sin(yaw) * ahead, ty + 0.1 - this.lookPitch * 0.6, tz + Math.cos(yaw) * ahead);
     cam.rotateZ(this.roll);
     this.push = damp(this.push, s.boosting, 6, dt);
-    const fov = CAMERA.fov + CAMERA.fovGain * this.pace * this.pace + this.push * 7;
+    this.wide = damp(this.wide, CAMERA.fov, 9, dt);
+    const fov = this.wide + CAMERA.fovGain * (this.pace * this.pace + this.push * 0.27);
     // Keep the bike a sensible size on tall phone screens.
-    const fitted = cam.aspect < 1 ? fov + (1 - cam.aspect) * 22 : fov;
+    const fitted = Math.min(CAMERA.widest, cam.aspect < 1 ? fov + (1 - cam.aspect) * 22 : fov);
     if (Math.abs(fitted - cam.fov) > 0.01) {
       cam.fov = fitted;
       cam.updateProjectionMatrix();

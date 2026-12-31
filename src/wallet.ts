@@ -1,20 +1,30 @@
 import { today } from './gen/spec';
-import { BOX, ITEMS, SLOTS, STARTER, itemOf, roll, type BoxKind, type Drop, type Slot } from './items';
+import { BOX, ITEMS, NET, SLOTS, STARTER, itemOf, readWorn, roll, type BoxKind, type Drop, type Slot } from './items';
+import { DEALS, type Deal, type Order } from './deals';
+import { PRICE } from './market';
+import type { Prize, Winnings } from './prizes';
 import type { Paint } from './settings';
 
-/** Bolts, and what you own and wear. Kept in this browser; bolts only come from riding. */
+/** Bikles (bolts, in here), and what you own and wear. Kept in this browser. They come from quests, leaderboard prizes and the shop. */
 export interface Saved {
   bolts: number;
   owned: string[];
   worn: Record<Slot, string>;
-  /** Day number of the last free box, and of the last daily map finished. */
+  /** Day number of the last free box, and of the last day whose leaderboard prizes were paid out. */
   freeDay: number;
-  rodeDay: number;
+  prized: number;
+  /** Boxes bought in the shop and not opened yet. */
+  chests: Record<Chest, number>;
+  /** Legendary boxes opened since the last one with a mythic in it. */
+  dry: number;
+  /** The starter pack can be had once. */
+  starter: boolean;
+  /** Orders that have been handed over. */
+  orders: string[];
   /** Won, but not looked at in the garage yet. */
   unseen: string[];
 }
-export interface Finish { first: boolean; best: boolean; beatRoad: boolean; daily: boolean }
-export interface Pay { total: number; why: string }
+export type Chest = Exclude<BoxKind, 'daily'>;
 
 const KEY = 'bikle.wallet.v1';
 const START_BOLTS = 100;
@@ -40,7 +50,7 @@ export class Wallet {
       }
     }
     const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
-    this.data = { bolts: num(saved?.bolts, START_BOLTS), owned: [...this.owned], worn, freeDay: num(saved?.freeDay, 0), rodeDay: num(saved?.rodeDay, 0), unseen: known(saved?.unseen) };
+    this.data = { bolts: num(saved?.bolts, START_BOLTS), owned: [...this.owned], worn, freeDay: num(saved?.freeDay, 0), prized: num(saved?.prized, 0), chests: { rare: num(saved?.chests?.rare, 0), legendary: num(saved?.chests?.legendary, 0) }, dry: num(saved?.dry, 0), starter: saved?.starter === true, orders: Array.isArray(saved?.orders) ? saved.orders.filter((o) => typeof o === 'string') : [], unseen: known(saved?.unseen) };
   }
 
   private save(): void {
@@ -52,15 +62,17 @@ export class Wallet {
     return this.data.freeDay !== day;
   }
   price(kind: BoxKind): number {
-    return kind === 'daily' && this.freeBox() ? 0 : BOX[kind].price;
+    return (kind === 'daily' && this.freeBox()) || this.chests(kind) > 0 ? 0 : BOX[kind].price;
   }
   /** Pays for a box and opens it, or returns null if you can't afford it. Saved before anything is shown. */
   open(kind: BoxKind, rnd: () => number = random): Drop | null {
     const cost = this.price(kind);
     if (cost > this.data.bolts) return null;
     if (kind === 'daily' && cost === 0) this.data.freeDay = today();
+    if (kind !== 'daily' && this.data.chests[kind] > 0) this.data.chests[kind]--;
     this.data.bolts -= cost;
-    const d = roll(kind, this.owned, rnd);
+    const d = roll(kind, this.owned, rnd, kind === 'legendary' && this.net() <= 1);
+    if (kind === 'legendary') this.data.dry = d.item.rarity === 'mythic' ? 0 : this.data.dry + 1;
     this.data.bolts += d.refund;
     if (d.fresh) {
       this.owned.add(d.item.id);
@@ -84,24 +96,48 @@ export class Wallet {
     this.save();
   }
 
-  /** Bolts for a finished run. */
-  earn(f: Finish, day = today()): Pay {
-    let total = 10;
-    const why: string[] = [];
-    const extra = (n: number, w: string): void => {
-      total += n;
-      why.push(w);
-    };
-    if (f.best) extra(15, 'new best');
-    if (f.first) extra(25, 'first time here');
-    if (f.beatRoad) extra(10, 'beat the road');
-    if (f.daily && this.data.rodeDay !== day) {
-      this.data.rodeDay = day;
-      extra(40, 'today’s map');
-    }
-    this.data.bolts += total;
+  /** Leaderboard prizes. Each day is paid once. Returns the ones that were new. */
+  prize(w: Winnings): Prize[] {
+    const fresh = w.won.filter((p) => p.day > this.data.prized && p.day <= w.last);
+    if (w.last <= this.data.prized) return [];
+    this.data.prized = w.last;
+    this.data.bolts += fresh.reduce((s, p) => s + p.pay, 0);
     this.save();
-    return { total, why: why.join(', ') || 'for finishing' };
+    return fresh;
+  }
+
+  /** A mythic is certain within this many legendary boxes. */
+  net(): number {
+    return Math.max(1, NET - this.data.dry);
+  }
+  /** Boxes waiting to be opened for nothing. */
+  chests(kind: BoxKind): number {
+    return kind === 'daily' ? 0 : this.data.chests[kind];
+  }
+  /** Can this deal still be had? */
+  offers(d: Deal): boolean {
+    return !(d.once && this.data.starter);
+  }
+  /** Hands over an order that has been paid, once. Returns what it was, or null if there is nothing new in it. */
+  deliver(o: Order): Deal | null {
+    const d = DEALS.find((k) => k.id === o.deal);
+    if (!d || this.data.orders.includes(o.id)) return null;
+    this.data.orders.push(o.id);
+    if (d.once) this.data.starter = true;
+    this.data.bolts += d.bikles;
+    this.data.chests[d.chest] += d.chests;
+    this.save();
+    return d;
+  }
+  /** Buys one item for Bikles. */
+  take(id: string): boolean {
+    const item = itemOf.get(id);
+    if (!item || this.owned.has(id) || PRICE[item.rarity] > this.data.bolts) return false;
+    this.data.bolts -= PRICE[item.rarity];
+    this.owned.add(id);
+    this.data.unseen.push(id);
+    this.save();
+    return true;
   }
 
   /** A reward from outside a run. */
@@ -135,7 +171,12 @@ function nearest(slot: Slot, colour: string): string {
   }
   return best;
 }
-/** Something to wear that looks like another rider, who is only known by four colours. */
+/** What another rider wears. One from before that was sent along is only known by four colours, and gets something close to them. */
+export function wornBy(r: { paint?: string; worn?: string }): Record<Slot, string> {
+  const [bike, trim, kit, helmet] = (r.paint ?? '').split(',');
+  return readWorn(r.worn) ?? (helmet ? wornLike({ bike, trim, kit, helmet }) : STARTER);
+}
+/** Something to wear that looks like four colours. */
 export function wornLike(p: Paint): Record<Slot, string> {
   const like = (slot: Slot, colour: string): string => ITEMS.find((i) => i.slot === slot && i.colours[0] === colour)?.id ?? nearest(slot, colour);
   return { ...STARTER, bike: like('bike', p.bike), wheels: like('wheels', p.trim), suit: like('suit', p.kit), helmet: like('helmet', p.helmet) };

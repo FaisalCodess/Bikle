@@ -25,7 +25,7 @@ export class Builder {
     this.sw.push(bones[1], bones[3] ?? 0, 0, 0);
   }
 
-  private tri(a: Pt, b: Pt, c: Pt, inside: THREE.Vector3, slot: SlotPick): void {
+  tri(a: Pt, b: Pt, c: Pt, inside: THREE.Vector3, slot: SlotPick): void {
     const n = new THREE.Vector3().subVectors(b.p, a.p).cross(new THREE.Vector3().subVectors(c.p, a.p));
     if (n.lengthSq() < 1e-10) return;
     const mid = new THREE.Vector3().add(a.p).add(b.p).add(c.p).multiplyScalar(1 / 3);
@@ -112,18 +112,10 @@ export class RigMesh {
   readonly mesh: THREE.SkinnedMesh;
   readonly bones: THREE.Bone[] = [];
   /** Which named part each corner belongs to. */
-  readonly slots: Uint8Array;
+  slots = new Uint8Array(0);
 
   constructor(b: Builder, rest: V3[], readonly names: readonly string[], palette: Record<string, string>) {
-    this.slots = Uint8Array.from(b.slot);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    geo.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(b.si, 4));
-    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(b.sw, 4));
-    geo.setAttribute('color', new THREE.Uint8BufferAttribute(new Uint8Array(b.pos.length), 3, true));
-    geo.computeVertexNormals();
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 4);
-    this.mesh = new THREE.SkinnedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     const inverses = rest.map((p) => {
@@ -134,7 +126,27 @@ export class RigMesh {
       return new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]);
     });
     this.mesh.bind(new THREE.Skeleton(this.bones, inverses), new THREE.Matrix4());
+    this.shape(b, rest);
     this.paint(palette);
+  }
+
+  /** Another body on the same bones. It has no colours until it is painted. */
+  shape(b: Builder, rest: V3[]): void {
+    this.slots = Uint8Array.from(b.slot);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    geo.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(b.si, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(b.sw, 4));
+    geo.setAttribute('color', new THREE.Uint8BufferAttribute(new Uint8Array(b.pos.length), 3, true));
+    geo.computeVertexNormals();
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 4);
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = geo;
+    rest.forEach((p, i) => {
+      this.mesh.skeleton.boneInverses[i].makeTranslation(-p[0], -p[1], -p[2]);
+      this.bones[i].position.set(...p);
+      this.bones[i].quaternion.identity();
+    });
   }
 
   get triangles(): number {

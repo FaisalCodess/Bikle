@@ -1,14 +1,19 @@
+import { say } from '../lang/lang';
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
 import * as THREE from 'three';
 import type { Ghost } from '../ghost';
+import { packWorn, type Slot } from '../items';
 import { BikeState } from '../sim/bike';
 import { clamp, lerp } from '../sim/dmath';
 import type { World } from '../sim/world';
 import { BikeAnimator } from './bikeAnimator';
 import { makeBike } from './bikeRig';
-import { blueprint } from './blueprint';
+import { HAT_LOOKS } from './hats';
+import { edges, hologram } from './hologram';
+import { Outfit } from './outfit';
+import { wind } from './plants';
 
-export interface Rival { name: string; ghost: Ghost; /** Your own best run. */ mine: boolean }
+export interface Rival { name: string; ghost: Ghost; /** What they wear. The boost and the trail don't show on a hologram. */ worn: Record<Slot, string>; /** Your own best run. */ mine: boolean }
 
 const NEAR = 42; // names are clear up to here...
 const FAR = 68; // ...and gone from here
@@ -93,7 +98,9 @@ class Tag {
 /** One drawn ghost, used again for whoever comes next. */
 class Rider {
   readonly bike = makeBike();
-  readonly look = blueprint(this.bike.mesh).opacity;
+  readonly look = { value: 1 };
+  readonly outfit = new Outfit(this.bike, this.look);
+  private worn = '';
   readonly state = new BikeState();
   readonly anim: BikeAnimator;
   readonly tag: Tag;
@@ -108,6 +115,13 @@ class Rider {
     this.tag = new Tag(names);
     group.add(this.bike.mesh);
     this.hide();
+  }
+  wear(worn: Record<Slot, string>): void {
+    const all = packWorn(worn);
+    if (all === this.worn) return;
+    this.worn = all;
+    this.outfit.wear(worn);
+    this.anim.pedals = this.outfit.pedals;
   }
   hide(): void {
     this.bike.mesh.visible = false;
@@ -128,14 +142,25 @@ export class Ghosts {
   private readonly spot = new THREE.Vector3();
 
   constructor(private readonly ground: (x: number, z: number) => number, private readonly names: HTMLElement) {
-    // One from the start, so that its shader is ready before the first ride.
+    // One from the start, and a speck of everything a hat can be made of, so that all shaders are ready before the first ride.
     this.riders = [new Rider(ground, this.group, names)];
+    const speck = new THREE.BoxGeometry(0.01, 0.01, 0.01).toNonIndexed();
+    speck.setAttribute('color', speck.getAttribute('normal'));
+    edges(speck);
+    for (const m of HAT_LOOKS) {
+      const s = new THREE.Mesh(speck, hologram(m, { value: 0 }));
+      s.visible = false;
+      this.group.add(s);
+    }
   }
 
   set(list: Rival[]): void {
     this.list = list;
     while (this.riders.length < list.length) this.riders.push(new Rider(this.ground, this.group, this.names));
-    list.forEach((r, i) => this.riders[i].tag.write(r.mine ? 'Your Best' : r.name, r.mine));
+    list.forEach((r, i) => {
+      this.riders[i].wear(r.worn);
+      this.riders[i].tag.write(r.mine ? say('Your Best') : r.name, r.mine);
+    });
     for (const r of this.riders) r.anim.reset();
     this.hide();
   }
@@ -162,6 +187,7 @@ export class Ghosts {
       r.look.value = 0.92 * clamp((far - 1.5) / 3, 0.16, 1) * lerp(0.45, 1, clamp((d - 0.6) / 3, 0, 1));
       r.anim.update(s, dt);
       r.anim.apply(bike.bones);
+      r.outfit.update({ time: wind.value, dt, speed: s.speed, air: !s.grounded, boosting: s.boosting === 1, show: false, crank: r.anim.crank });
       bike.mesh.position.set(s.x, r.anim.rootY, s.z);
       bike.mesh.rotation.y = s.heading;
       bike.mesh.visible = true;
@@ -173,7 +199,7 @@ export class Ghosts {
         r.blocked = far < FAR && sees(world, camera.position, this.head) ? 0 : r.blocked + r.wait;
       }
       r.height = r.fresh ? s.y : clamp(r.height + s.vy * dt + (s.y - r.height) * ease(7), s.y - 0.3, s.y + 0.3);
-      const at = this.spot.set(s.x, r.height + 2.25, s.z).project(camera);
+      const at = this.spot.set(s.x, r.height + 2.25 + Math.min(0.5, r.outfit.tall), s.z).project(camera);
       const inView = at.z < 1 && Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1 && far > 2;
       // A post you fly past shouldn't make the name blink.
       const want = inView && r.blocked < 0.2 ? clamp((FAR - far) / (FAR - NEAR), 0, 1) : 0;

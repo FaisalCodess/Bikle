@@ -1,20 +1,29 @@
-export const ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'drift', 'boost', 'brake', 'restart', 'camera', 'recentre', 'pause'] as const;
+export const ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'frontflip', 'backflip', 'drift', 'boost', 'brake', 'restart', 'camera', 'recentre', 'nearer', 'farther', 'pause'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export const ACTION_NAMES: Record<Action, string> = {
   forward: 'Throttle',
-  back: 'Brake, front flip',
+  back: 'Brake',
   left: 'Steer left',
   right: 'Steer right',
-  jump: 'Jump, backflip',
+  jump: 'Jump',
+  frontflip: 'Front flip (hold in the air)',
+  backflip: 'Backflip (hold in the air)',
   drift: 'Drift',
   boost: 'Boost',
-  brake: 'Brake (second binding)',
+  brake: 'Brake (second button)',
   restart: 'Restart',
   camera: 'Chase or free camera',
   recentre: 'Centre camera',
+  nearer: 'Camera closer (or mouse wheel)',
+  farther: 'Camera farther (or mouse wheel)',
   pause: 'Pause',
 };
+
+/** On a controller: no button at all. */
+export const NO_BUTTON = -1;
+/** Jump works on the ground and flips in the air, so these can share a key. */
+export const canShare = (a: Action, b: Action): boolean => (a === 'jump' && (b === 'frontflip' || b === 'backflip')) || (b === 'jump' && (a === 'frontflip' || a === 'backflip'));
 
 /** Two keyboard/mouse slots and one controller button per action. Mouse buttons are 'Mouse0'... */
 export interface Bindings {
@@ -34,14 +43,18 @@ export function defaultBindings(): Bindings {
       right: ['KeyD', 'ArrowRight'],
       drift: ['ShiftLeft', 'ShiftRight'],
       boost: ['Mouse0', 'KeyE'],
-      brake: ['Mouse2', ''],
+      brake: ['', ''],
       jump: ['Space', ''],
+      frontflip: ['Mouse2', ''],
+      backflip: ['Space', ''],
       restart: ['KeyR', ''],
       camera: ['KeyV', ''],
       recentre: ['KeyC', 'Mouse1'],
+      nearer: ['Equal', 'NumpadAdd'],
+      farther: ['Minus', 'NumpadSubtract'],
       pause: ['KeyP', ''],
     },
-    pad: { forward: 7, back: 6, left: 14, right: 15, drift: 2, boost: 5, brake: 1, jump: 0, restart: 3, camera: 4, recentre: 11, pause: 9 },
+    pad: { forward: 7, back: 6, left: 14, right: 15, drift: 2, boost: 5, brake: 1, jump: 0, frontflip: 0, backflip: NO_BUTTON, restart: 3, camera: 4, recentre: 11, nearer: 12, farther: 13, pause: 9 },
   };
 }
 
@@ -52,7 +65,7 @@ export function refuseKey(code: string): string | null {
   return null;
 }
 const NAMES: Record<string, string> = {
-  Mouse0: 'Left mouse', Mouse1: 'Middle mouse', Mouse2: 'Right mouse', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+  Mouse0: 'Left mouse', Mouse1: 'Middle mouse', Mouse2: 'Right mouse', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Equal: '=', Minus: '-', NumpadAdd: 'Num +', NumpadSubtract: 'Num -',
   ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', Space: 'Space', Enter: 'Enter', Backspace: 'Backspace',
 };
 export function keyName(code: string): string {
@@ -90,6 +103,7 @@ const REST_PS = ['L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', '↑',
 const REST_XB = ['LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', '↑', '↓', '←', '→', 'Home', 'Share'];
 
 export function padIcon(button: number, style: PadStyle): string {
+  if (button < 0) return pill('–');
   if (button < 4) return (style === 'playstation' ? PS : XB)[button][1];
   return pill((style === 'playstation' ? REST_PS : REST_XB)[button - 4] ?? String(button));
 }

@@ -5,8 +5,8 @@ import { solid } from './post';
 import type { RigMesh } from './rig';
 import { wind } from './plants';
 
-/** Which parts take a pattern, by paint group. Group 5 is everything that stays plain. */
-const GROUP: Record<string, number> = { body: 0, accent: 0, rim: 1, spoke: 1, jersey: 2, jersey2: 2, pants: 2, helmet: 3, tyre: 4 };
+/** Which parts take a pattern, by paint group. Group 5 is everything that stays plain, 6 shines by itself, 7 and 8 are chrome and brass, 9 is the glass of the rider's goggles. */
+const GROUP: Record<string, number> = { body: 0, accent: 0, rim: 1, spoke: 1, jersey: 2, pants: 2, helmet: 3, tyre: 4, lamp: 6, tail: 6, fire: 6, neon: 6, chrome: 7, brass: 8, lens: 9 };
 const PLAIN = 5;
 
 const PATTERNS = `
@@ -94,8 +94,7 @@ export class Skin {
   private readonly c = Array.from({ length: 5 }, () => new THREE.Color());
 
   constructor(private readonly rig: RigMesh) {
-    const group = Float32Array.from(rig.slots, (s) => GROUP[rig.names[s]] ?? PLAIN);
-    rig.mesh.geometry.setAttribute('paintGroup', new THREE.BufferAttribute(group, 1));
+    this.sort();
     const mat = rig.mesh.material as THREE.MeshLambertMaterial;
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, { uSolid: solid, uTime: wind, uKind: { value: this.kind }, uA: { value: this.a }, uB: { value: this.b }, uC: { value: this.c } });
@@ -111,16 +110,33 @@ export class Skin {
             vec3 glow;
             diffuseColor.rgb = pattern(kind, group, vRest, uA[group], uB[group], uC[group], glow);
             totalEmissiveRadiance += glow;
+          }
+          if (group == 6) {
+            totalEmissiveRadiance += diffuseColor.rgb * (0.9 + 0.14 * sin(uTime * 2.6 + vRest.z * 2.0));
+            diffuseColor.rgb *= 0.12;
           }`)
         .replace('#include <opaque_fragment>', `
-          if (kind == 9) {
+          if (group == 9) {
+            // Smoked glass: nearly black, with the sky lying softly along its upper edge and one broad, faint gleam.
+            vec3 r = reflect(-normalize(vViewPosition), normal);
+            float h = dot(r, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+            float up = smoothstep(1.825, 1.935, vRest.y);
+            vec3 m = mix(vec3(0.006, 0.007, 0.012), vec3(0.03, 0.038, 0.06), up);
+            m += vec3(0.32, 0.42, 0.55) * smoothstep(0.1, 0.95, h) * 0.35;
+            m += vec3(0.5, 0.62, 0.78) * smoothstep(0.55, 1.0, up) * 0.16;
+            float s = vRest.x * 1.0 + vRest.y * 0.5;
+            m += vec3(0.7, 0.8, 0.95) * 0.13 * (smoothstep(0.022, 0.019, abs(s - 0.992)) + 0.6 * smoothstep(0.007, 0.0045, abs(s - 1.03)));
+            outgoingLight = m;
+          } else if (kind == 9 || group > 6) {
+            vec3 light = group == 7 ? vec3(0.79, 0.84, 0.92) : group == 8 ? vec3(1.0, 0.56, 0.12) : uA[min(group, 4)];
+            vec3 dim = group == 7 ? vec3(0.13, 0.17, 0.26) : group == 8 ? vec3(0.36, 0.12, 0.03) : uB[min(group, 4)];
             // Polished metal mirrors a made-up sky, bright above a dark horizon.
             vec3 r = reflect(-normalize(vViewPosition), normal);
             float h = dot(r, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-            vec3 m = mix(uB[group] * 0.9, uA[group], smoothstep(-0.25, 0.1, h));
-            m = mix(m, uB[group] * 0.55, exp(-pow(h * 7.0, 2.0)) * 0.75);
-            m += (uA[group] * 0.5 + 0.5) * smoothstep(0.35, 0.9, h) * 0.55;
-            outgoingLight = m * (0.45 + 0.65 * dot(outgoingLight, vec3(0.33)) / max(0.05, dot(uA[group], vec3(0.33))));
+            vec3 m = mix(dim * 0.9, light, smoothstep(-0.25, 0.1, h));
+            m = mix(m, dim * 0.55, exp(-pow(h * 7.0, 2.0)) * 0.75);
+            m += (light * 0.5 + 0.5) * smoothstep(0.35, 0.9, h) * 0.55;
+            outgoingLight = m * (0.45 + 0.65 * dot(outgoingLight, vec3(0.33)) / max(0.05, dot(light, vec3(0.33))));
           }
           #include <opaque_fragment>`)
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = uSolid;');
@@ -128,7 +144,13 @@ export class Skin {
     mat.customProgramCacheKey = () => 'skin';
   }
 
-  wear(worn: Record<'bike' | 'wheels' | 'suit' | 'helmet', Item>): void {
+  /** After the rig got another shape: which corner is in which group. */
+  sort(): void {
+    const { rig } = this;
+    rig.mesh.geometry.setAttribute('paintGroup', new THREE.BufferAttribute(Float32Array.from(rig.slots, (s) => GROUP[rig.names[s]] ?? PLAIN), 1));
+  }
+
+  wear(worn: Record<'model' | 'bike' | 'wheels' | 'suit' | 'helmet', Item>): void {
     this.rig.paint(paletteOf(worn));
     const put = (g: number, i: Item): void => {
       this.kind[g] = FINISHES.indexOf(i.finish);

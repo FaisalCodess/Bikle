@@ -4,8 +4,8 @@ import { MOST, isPicked, picksOn, togglePick } from '../src/rivals';
 import { Ghost, Recorder } from '../src/ghost';
 import { sees, stack, type Label } from '../src/render/ghosts';
 import { BikeState } from '../src/sim/bike';
-import { itemOf } from '../src/items';
-import { wornLike } from '../src/wallet';
+import { STARTER, itemOf, packWorn } from '../src/items';
+import { wornBy, wornLike } from '../src/wallet';
 import type { Obstacle } from '../src/sim/world';
 import { flat } from './helpers';
 
@@ -70,4 +70,9 @@ it('dresses somebody in a replay the way they look on the leaderboard', () => {
   const worn = wornLike({ bike: '#ffc224', trim: '#ff6a2b', kit: '#123456', helmet: '#fff6e2' });
   for (const id of Object.values(worn)) expect(itemOf.has(id)).toBe(true);
   expect(itemOf.get(worn.bike)!.colours[0]).toBe('#ffc224');
+  // The whole outfit if it is known, else the closest thing to their colours, else what everybody starts with.
+  const crown = { ...STARTER, hat: 'hat.crown' };
+  expect(wornBy({ paint: '#ffc224,#ff6a2b,#123456,#fff6e2', worn: packWorn(crown) })).toEqual(crown);
+  expect(wornBy({ paint: '#ffc224,#ff6a2b,#123456,#fff6e2', worn: '' })).toEqual(worn);
+  expect(wornBy({})).toEqual(STARTER);
 });

@@ -16,6 +16,7 @@ export const enum Ev {
   Splash = 9,
   Start = 10,
   Drown = 11, // landed in deep water: the run is over
+  Merge = 12, // front flips and backflips in one jump. value: all of them together, index: how many went forwards
 }
 
 const TAU = 6.283185307179586;
@@ -23,6 +24,8 @@ const AXLE = 0.72; // half wheelbase
 const STEP_UP = 0.5;
 /** Suspension travel: this close to the ground still counts as riding on it. */
 const TRAVEL = 0.32;
+/** Steeper than this and it is a wall, not a roof: how much a surface faces sideways, 0..1. */
+const STEEP = 0.8;
 const PIT = -9; // below this there is no riding out
 const MAX_EVENTS = 16;
 
@@ -31,6 +34,10 @@ const PROBE_BOTTOM = 0.38;
 const PROBE_TOP = 1.6;
 const probe = new RAPIER.Capsule((PROBE_TOP - PROBE_BOTTOM) / 2 - PROBE_R, PROBE_R);
 const PROBE_Z = [0.65, -0.45];
+/** The helmet reaches above the probe. Only ceilings mind: riding under something low doesn't knock anybody off. */
+const HEAD_R = 0.2;
+const HEAD_TOP = 2.08;
+const head = new RAPIER.Ball(HEAD_R);
 const NO_ROT = { x: 0, y: 0, z: 0, w: 1 };
 
 /** Angle of a slope. Close enough to atan, and identical in every browser. */
@@ -125,7 +132,13 @@ export class BikeSim {
   evCount = 0;
 
   private wasJump = false;
-  private used = false; // this press already jumped, so holding it doesn't flip
+  /** This jump so far: whether you went for a flip, and how many whole turns were made each way. */
+  private tried = false;
+  private backs = 0;
+  private fronts = 0;
+  /** Pitch where the turn being made began, and the furthest it has got. */
+  private from = 0;
+  private far = 0;
   private buffered = 0;
   private coyote = 0;
   private takeoffPitch = 0;
@@ -145,9 +158,10 @@ export class BikeSim {
     this.clock = 0;
     this.running = this.finished = this.drowned = this.wrecked = false;
     this.evCount = 0;
-    this.wasJump = this.used = false;
+    this.wasJump = this.tried = false;
+    this.backs = this.fronts = 0;
     this.buffered = this.coyote = this.reverseHold = 0;
-    this.takeoffPitch = this.s.pitch;
+    this.takeoffPitch = this.from = this.far = this.s.pitch;
   }
 
   private place(x: number, z: number, heading: number, y = 1e4): void {
@@ -291,13 +305,11 @@ export class BikeSim {
     this.buffered = Math.max(0, this.buffered - DT);
     this.coyote = s.grounded ? T.coyoteTime : Math.max(0, this.coyote - DT);
     if (input.jump && !this.wasJump) this.buffered = T.jumpBuffer;
-    if (!input.jump) this.used = false;
     this.wasJump = input.jump;
 
     // The whole jump, the moment you press. Pressing slightly early or late still counts.
     if (this.buffered > 0 && this.coyote > 0) {
       this.buffered = this.coyote = 0;
-      this.used = input.jump;
       const v2 = 2 * T.gravityUp * T.jumpHeight;
       const up = Math.max(0, s.vy);
       // Adding a jump to a ramp helps, without stacking into a moon launch.
@@ -313,17 +325,18 @@ export class BikeSim {
     s.airTime = 0;
     s.spin = 0;
     s.flips = 0;
-    this.takeoffPitch = s.pitch;
+    this.takeoffPitch = this.from = this.far = s.pitch;
+    this.tried = false;
+    this.backs = this.fronts = 0;
   }
 
-  /** Press again in the air and hold to spin, or use the stick. Let go and the bike finishes the turn or settles back, whichever is nearer. */
+  /** Spins for as long as a flip is held. Let go and the bike finishes the turn or settles back, whichever is nearer. */
   private flip(input: SimInput): void {
     const s = this.s;
     const T = TUNING;
-    const back = input.jump && !this.used ? 1 : 0;
-    const front = input.brake > 0.3 ? 1 : 0;
-    const dir = clamp(back - front + input.flip, -1, 1);
+    const dir = input.flip;
     if (dir !== 0) {
+      this.tried = true;
       s.spin = clamp(s.spin + dir * T.spinAccel * DT, -T.spinMax, T.spinMax);
     } else {
       const flat = slopeAngle(clamp(s.vy / Math.max(24, Math.abs(s.speed)), -0.7, 0.7));
@@ -334,6 +347,19 @@ export class BikeSim {
     }
     s.pitch += s.spin * DT;
     s.flips = (s.pitch - this.takeoffPitch) / TAU;
+    // Turning round for good, not just settling back a little: what was made so far is counted, and the other way starts from here.
+    const way = this.far - this.from;
+    if (way === 0 ? s.pitch !== this.far : way > 0 === s.pitch > this.far) this.far = s.pitch;
+    else if (Math.abs(s.pitch - this.far) > 1.5) this.tally(this.far);
+  }
+
+  /** Counts the whole turns made since the bike last changed its mind. */
+  private tally(to: number): void {
+    const n = Math.floor((Math.abs(to - this.from) + 1.1) / TAU);
+    if (to > this.from) this.backs += n;
+    else this.fronts += n;
+    this.from = to;
+    this.far = this.s.pitch;
   }
 
   private move(): void {
@@ -423,7 +449,8 @@ export class BikeSim {
     const impact = Math.max(0, s.speed * slope - s.vy) * c;
     const air = s.airTime;
     s.y = ground;
-    if (off > T.crashLanding && !this.finished) {
+    // Coming down crooked only counts against you if you went for a flip.
+    if (off > T.crashLanding && this.tried && !this.finished) {
       this.wreck();
       return;
     }
@@ -436,9 +463,12 @@ export class BikeSim {
     s.airTime = 0;
     if (air > 0.15) this.emit(Ev.Land, impact);
 
-    const moved = s.pitch - this.takeoffPitch;
-    const count = Math.floor((Math.abs(moved) + 1.3) / TAU);
-    if (off > T.cleanLanding) {
+    this.tally(s.pitch);
+    // One of each doesn't cancel out: it is a merge flip, and pays like a double.
+    const merged = this.backs > 0 && this.fronts > 0;
+    const net = turns - Math.floor(this.takeoffPitch / TAU + 0.5);
+    const count = merged ? this.backs + this.fronts : Math.abs(net);
+    if (off > T.cleanLanding && this.tried) {
       u *= 0.7;
       this.emit(Ev.Sloppy, off);
     } else if (count > 0) {
@@ -446,7 +476,8 @@ export class BikeSim {
       const worth = count * (1 + (count - 1) * 0.5);
       s.boost = Math.min(1, s.boost + T.flipBoost * worth);
       u = Math.min(T.boostSpeed, u + T.flipKick * worth);
-      this.emit(Ev.Flip, moved > 0 ? count : -count);
+      if (merged) this.emit(Ev.Merge, count, this.fronts);
+      else this.emit(Ev.Flip, net);
     }
     s.flips = 0;
     s.speed = u;
@@ -477,7 +508,6 @@ export class BikeSim {
     this.wrecked = true;
     this.running = false;
     s.boosting = s.sliding = s.drift = 0;
-    this.used = false;
     this.buffered = 0;
     this.emit(Ev.Crash, Math.sqrt(s.vx * s.vx + s.vz * s.vz + s.vy * s.vy));
   }
@@ -493,10 +523,20 @@ export class BikeSim {
       const i = world.near[k];
       if (world.broken[i]) continue;
       const o = obstacles[i];
-      const top = o.y + o.hy;
-      if (o.pitch === 0 && (bottom >= top || s.y + PROBE_TOP < o.y - o.hy)) continue;
+      if (!world.close(i, s.x, s.z, PROBE_Z[0] + PROBE_R + 0.05, bottom, s.y + (s.grounded ? PROBE_TOP : HEAD_TOP))) continue;
+      const tilted = o.pitch !== 0 || !!o.roll || o.kind === 'hull' || o.kind === 'rock';
+      const pos = this.probePos;
+      if (!s.grounded && !o.breakable && o.kind !== 'tree' && o.kind !== 'post') {
+        pos.x = s.x;
+        pos.y = s.y + HEAD_TOP - HEAD_R;
+        pos.z = s.z;
+        const c = world.collider(i).contactShape(head, pos, NO_ROT, 0, this.contact);
+        if (c && c.distance < 0 && c.normal1.y < -0.7) {
+          s.y += c.distance;
+          s.vy = Math.min(s.vy, 0);
+        }
+      }
       for (let p = 0; p < 2; p++) {
-        const pos = this.probePos;
         pos.x = s.x + fx * PROBE_Z[p];
         pos.y = s.y + (PROBE_BOTTOM + PROBE_TOP) / 2;
         pos.z = s.z + fz * PROBE_Z[p];
@@ -512,21 +552,24 @@ export class BikeSim {
           break;
         }
         // Clipping the top of something solid: bounce over it rather than stop dead.
-        if (!s.grounded && top - bottom < 0.35 && o.kind !== 'tree' && o.kind !== 'post') {
-          s.y += top - bottom + 0.01;
-          s.vy = Math.max(s.vy, 1.5);
-          break;
+        if (!s.grounded && o.kind !== 'tree' && o.kind !== 'post') {
+          const over = ((tilted ? world.topAt(i, pos.x, pos.z, s.y + PROBE_TOP) : null) ?? world.topOf(i)) - bottom;
+          if (over > 0 && over < 0.35) {
+            s.y += over + 0.01;
+            s.vy = Math.max(s.vy, 1.5);
+            break;
+          }
         }
         let nx = c.normal1.x;
         let nz = c.normal1.z;
         const len = Math.sqrt(nx * nx + nz * nz);
-        if (c.normal1.y < -0.7) {
+        if (c.normal1.y < -0.7 && !(s.grounded && len > 0.3)) {
           // Head against a ceiling: the jump ends here.
           s.y += c.distance;
           s.vy = Math.min(s.vy, 0);
           break;
         }
-        if (len < (o.pitch !== 0 ? 0.7 : 0.3)) continue; // resting on top
+        if (c.normal1.y > 0 && len < (tilted ? STEEP : 0.3)) continue; // resting on top
         nx /= len;
         nz /= len;
         s.x -= nx * c.distance;

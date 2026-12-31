@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { BikeState } from '../sim/bike';
 import { clamp } from '../sim/dmath';
-import { B, BONE_COUNT, FOOT, FRONT, HAND, REAR, REST, WHEEL } from './bikeRig';
+import { pedal } from './bikes';
+import { B, BONE_COUNT, FOOT, FRONT, HAND, REAR, REST, WHEEL } from './skeleton';
 import { Limb, approach, spring, type Spring } from './ik';
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -19,6 +20,9 @@ export class BikeAnimator {
   readonly Q: THREE.Quaternion[] = REST.map(() => new THREE.Quaternion());
   rootY = 0;
   lean = 0;
+  /** This bike has pedals, and how far they have gone round. */
+  pedals = false;
+  crank = 0;
   /** Where the back tyre meets the ground, relative to the bike's position. */
   readonly rear = new THREE.Vector3();
 
@@ -110,6 +114,8 @@ export class BikeAnimator {
 
     const roll = (s.speed / WHEEL) * dt;
     this.rollF += roll;
+    // Legs can't go as fast as an engine.
+    if (this.pedals) this.crank += clamp(roll * 0.4, -14 * dt, 14 * dt);
     this.rollR += (s.boosting || (s.grounded && this.accel > 9) ? Math.max(roll, 60 * dt) : roll) * (1 + s.drift * 0.7);
     // Wheels stay on the ground while the body moves on its springs.
     const travel = air ? -0.05 : squat;
@@ -144,14 +150,15 @@ export class BikeAnimator {
       const arm = this.arms[k];
       this.carried(v3, B.torso, REST[arm.a][0], REST[arm.a][1], REST[arm.a][2]);
       this.carried(v2, B.fork, HAND[0] * side, HAND[1], HAND[2]);
-      arm.solve(v3, v2, v1.set(side, 0.25, -0.5).applyQuaternion(Q[B.frame]), P, Q);
+      arm.solve(v3, v2, v1.set(side, 0.42, -0.34).applyQuaternion(Q[B.frame]), P, Q);
       const leg = this.legs[k];
       this.carried(v3, B.pelvis, REST[leg.a][0], REST[leg.a][1], REST[leg.a][2]);
       // Inside boot comes off the peg and skims the ground in a drift.
       const out = s.drift * (this.lean * side > 0.05 ? 1 : 0);
       this.boot[k] = approach(this.boot[k], out, 9, dt);
       const b = this.boot[k];
-      this.carried(v2, B.frame, FOOT[0] * side + b * 0.3 * side, FOOT[1] - b * 0.02, FOOT[2] + b * 0.5);
+      const [up, on] = this.pedals ? pedal(this.crank, k) : [0, 0];
+      this.carried(v2, B.frame, FOOT[0] * side + b * 0.3 * side, FOOT[1] - b * 0.02 + up * (1 - b), FOOT[2] + b * 0.5 + on * (1 - b));
       leg.solve(v3, v2, v1.set(side * 0.55, 0.3, 1).applyQuaternion(Q[B.frame]), P, Q);
     }
   }

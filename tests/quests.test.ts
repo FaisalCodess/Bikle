@@ -27,8 +27,8 @@ it('counts up, stops at the goal and pays once', () => {
   expect(q.add('metres', 50)).toEqual([]);
   expect(q.add('flip', 9)).toEqual([]);
   expect([q.waiting, q.finished]).toEqual([1, 1]);
-  expect([q.collect(1), q.collect(1)]).toEqual([50, 0]);
-  expect(paid).toEqual([50]);
+  expect([q.collect(1), q.collect(1)]).toEqual([20, 0]);
+  expect(paid).toEqual([20]);
   expect(kept.at(-1)!.got).toEqual([false, true, false]);
   expect([q.waiting, q.finished]).toEqual([0, 1]);
 });
@@ -44,7 +44,7 @@ it('pays what was left lying when the day turns, and starts again', () => {
   expect([q.done, q.turn()]).toEqual([[1, 10, 0], false]);
   at.day++;
   expect(q.turn()).toBe(true);
-  expect(paid).toEqual([30]);
+  expect(paid).toEqual([20]);
   expect(q.done).toEqual([0, 0, 0]);
 });
 it('survives a damaged save', () => {

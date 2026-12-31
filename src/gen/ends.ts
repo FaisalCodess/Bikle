@@ -1,10 +1,11 @@
-import { clamp, lerp, smooth01 } from '../sim/dmath';
+import { clamp, dcos, dsin, lerp, smooth01 } from '../sim/dmath';
 import { noise2, type Rng } from '../sim/rng';
 import { besidePath } from './cuts';
 import type { Kit } from './kit';
 import type { Gap, Pond, Stretch } from './map';
 import { heading, radiusAt, STEP } from './road';
 import type { Rules } from './rules';
+import { beamOf } from './shape/sets';
 import type { GoalKind, StartKind } from './spec';
 
 /** Road points kept free at either end for whatever stands there. */
@@ -338,6 +339,20 @@ export function dressEnds(ends: Ends, road: Float32Array, ry: Float32Array, rule
   const gi = n - RUNOFF;
   const half = rules.half;
   const place = (i: number, lat = 0): { x: number; z: number; yaw: number } => besidePath(road, i, lat);
+  const deck = ends.decks.find((d) => d.to > gi);
+  const mid = deck ? (deck.from + deck.to) / 2 : gi;
+  const [m0, m1] = [place(Math.floor(mid)), place(Math.ceil(mid))];
+  const middle = { x: (m0.x + m1.x) / 2, z: (m0.z + m1.z) / 2, yaw: m0.yaw };
+  const long = deck ? (deck.to - deck.from) * STEP : 0;
+  /** A ship's deck is no wider than the ship, which narrows towards her bow. */
+  const aboard = (d: Deck, x: number, z: number): number => {
+    const start = ends.start === 'ship' && d === ends.decks[0];
+    if (!start && !(ends.goal === 'ship' && d === deck)) return d.half;
+    const at = start ? place(4) : middle;
+    const f = ((x - at.x) * dsin(at.yaw) + (z - at.z) * dcos(at.yaw)) * (start ? -1 : 1);
+    const wide = start ? 16.6 : d.half * 2 + 1.8;
+    return Math.max(1, Math.min(d.half, beamOf(f / (start ? 54 : long + 5) + 0.5) * wide * 0.49));
+  };
   for (const d of ends.decks) {
     for (let i = d.from; i < d.to; i++) {
       const [x0, z0, x1, z1] = [road[i * 2], road[i * 2 + 1], road[i * 2 + 2], road[i * 2 + 3]];
@@ -345,7 +360,7 @@ export function dressEnds(ends: Ends, road: Float32Array, ry: Float32Array, rule
       const [a, b] = [d.y[i - d.from], d.y[i - d.from + 1]];
       const slope = (b - a) / l;
       const [x, z, y, yaw] = [(x0 + x1) / 2, (z0 + z1) / 2, (a + b) / 2, heading((x1 - x0) / l, (z1 - z0) / l)];
-      kit.obstacles.push({ kind: 'deck', x, z, y: y - 0.28, hx: d.half, hy: 0.28, hz: (l / 2) * Math.sqrt(1 + slope * slope) + 0.14, yaw, pitch: -slope * (1 - (slope * slope) / 3), breakable: false, look: d.look });
+      kit.obstacles.push({ kind: 'deck', x, z, y: y - 0.28, hx: aboard(d, x, z), hy: 0.28, hz: (l / 2) * Math.sqrt(1 + slope * slope) + 0.14, yaw, pitch: -slope * (1 - (slope * slope) / 3), breakable: false, look: d.look });
       if (d.rail) {
         for (const s of [-1, 1]) kit.solid('wall', { x, z, yaw }, s * (d.half + 0.15), 0, Math.min(a, b), Math.max(a, b) + 0.95, 0.15, l / 2, 'none');
         kit.add({ kind: d.legs ? 'trestle' : 'rail', x, z, y, yaw, w: d.half * 2, h: slope, d: l, seed: i });
@@ -370,7 +385,6 @@ export function dressEnds(ends: Ends, road: Float32Array, ry: Float32Array, rule
     }
     kit.add({ kind: 'rampart', ...place(door === a ? b : a), y, w: lat * 2 - 5, h: 7, d: 1.8, seed: rng.next() });
     kit.add({ kind: 'gatehouse', ...place(door), y, w: half * 2 + 4, h: 9.5, d: 3, seed: rng.next() });
-    kit.solid('wall', place(door), 0, 0, y + 9.5, y + 13, half + 3, 1.5);
   };
 
   const y0 = ry[6];
@@ -400,9 +414,6 @@ export function dressEnds(ends: Ends, road: Float32Array, ry: Float32Array, rule
       const p = place(5);
       const w = half * 2 + 3;
       kit.add({ kind: 'barn', ...p, y: y0, w, h: 9, d: 30, seed: rng.next() });
-      for (const s of [-1, 1]) kit.solid('wall', p, s * (w / 2 + 0.3), 0, y0 - 1.5, y0 + 9, 0.3, 15);
-      kit.solid('wall', p, 0, -15.3, y0 - 1.5, y0 + 12, w / 2, 0.3);
-      kit.solid('wall', p, 0, 0, y0 + 9.4, y0 + 13, w / 2, 15);
       break;
     }
     case 'castle': keep(0, 11, 11, y0); break;
@@ -416,11 +427,6 @@ export function dressEnds(ends: Ends, road: Float32Array, ry: Float32Array, rule
   }
 
   const g = ry[gi];
-  const deck = ends.decks.find((d) => d.to > gi);
-  const mid = deck ? (deck.from + deck.to) / 2 : gi;
-  const [m0, m1] = [place(Math.floor(mid)), place(Math.ceil(mid))];
-  const middle = { x: (m0.x + m1.x) / 2, z: (m0.z + m1.z) / 2, yaw: m0.yaw };
-  const long = deck ? (deck.to - deck.from) * STEP : 0;
   const top = deck ? deck.y[0] : g;
   switch (ends.goal) {
     case 'sky':
@@ -431,13 +437,10 @@ export function dressEnds(ends: Ends, road: Float32Array, ry: Float32Array, rule
       break;
     case 'ship': {
       kit.add({ kind: 'galleon', ...middle, y: 0, w: deck!.half * 2 + 1.8, h: top, d: long + 5, seed: rng.next() });
-      kit.solid('post', middle, 0, long / 2 - 9, top - 2, top + 30, 0.6, 0.6);
       break;
     }
     case 'rig':
       kit.add({ kind: 'rig', ...middle, y: top, w: deck!.half * 2, h: 24, d: long, seed: rng.next() });
-      for (const s of [-1, 1]) for (const f of [-1, 1]) kit.solid('post', middle, s * (deck!.half - 1.5), f * (long / 2 - 1.5), -6, top - 0.6, 1, 1);
-      kit.solid('wall', middle, deck!.half - 3, long / 2 - 9, top, top + 6, 2.6, 6);
       break;
     case 'pier': {
       const p = place(gi + 5, half + 15.5);
@@ -449,7 +452,6 @@ export function dressEnds(ends: Ends, road: Float32Array, ry: Float32Array, rule
       const p = place(gi + 2);
       const w = half * 2 + 10;
       kit.add({ kind: 'hall', ...p, y: g, w, h: 13, d: 42, seed: rng.next() });
-      for (const s of [-1, 1]) for (let i = 0; i < 7; i++) kit.solid('post', p, (s * w) / 2, (i / 6 - 0.5) * 42, g - 1.5, g + 13, 1, 1);
       break;
     }
     case 'castle': keep(gi - 4, gi + 11, gi - 4, g); break;

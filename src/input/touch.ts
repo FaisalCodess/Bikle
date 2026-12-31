@@ -1,13 +1,14 @@
 import type { Input } from './input';
 
-/** On-screen controls: a stick that appears under the left thumb, and four buttons on the right. */
+/** On-screen controls: a stick that appears under the left thumb, and five buttons on the right. */
 export function mountTouch(root: HTMLElement, input: Input): void {
   root.innerHTML = `
     <div class="t-zone"><div class="t-stick"><i></i></div></div>
     <button class="t-btn t-brake" aria-label="Brake">Brake</button>
     <button class="t-btn t-boost" aria-label="Boost">Boost</button>
     <button class="t-btn t-drift" aria-label="Drift">Drift</button>
-    <button class="t-btn t-jump" aria-label="Jump">Jump</button>`;
+    <button class="t-btn t-back" aria-label="Backflip">Backflip</button>
+    <button class="t-btn t-jump" aria-label="Jump, or front flip in the air">Jump</button>`;
   const zone = root.querySelector<HTMLElement>('.t-zone')!;
   const stick = root.querySelector<HTMLElement>('.t-stick')!;
   const knob = stick.querySelector<HTMLElement>('i')!;
@@ -69,6 +70,7 @@ export function mountTouch(root: HTMLElement, input: Input): void {
   };
   button('.t-drift', () => (input.touch.drift = true), () => (input.touch.drift = false));
   button('.t-boost', () => (input.touch.boost = true), () => (input.touch.boost = false));
-  button('.t-jump', () => { input.press('jump'); input.touch.jump = true; }, () => (input.touch.jump = false));
+  button('.t-jump', () => { input.press('jump'); input.touch.jump = input.touch.front = true; }, () => (input.touch.jump = input.touch.front = false));
+  button('.t-back', () => (input.touch.back = true), () => (input.touch.back = false));
   button('.t-brake', () => (input.touch.brake = true), () => (input.touch.brake = false));
 }

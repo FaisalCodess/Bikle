@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import { noise2 } from '../sim/rng';
+import { Shapes, type P3 } from '../gen/shape/shapes';
+import { FACES, boulder } from '../sim/ball';
 
 const M = new THREE.Matrix4();
 const V = new THREE.Vector3();
 const C = new THREE.Color();
 const E = new THREE.Euler();
+type Corner = [number, number, number];
 
 /** Builds one big flat-shaded mesh out of simple solids. Much faster than merging hundreds of geometries. */
-export class Mesher {
+export class Mesher extends Shapes {
   private pos = new Float32Array(9000);
   private col = new Uint8Array(9000);
   private n = 0;
@@ -26,7 +28,6 @@ export class Mesher {
     return this.n === 0;
   }
 
-  /** Everything after this is placed in the frame of something standing at (x, y, z). */
   frame(x: number, y: number, z: number, yaw = 0, scale = 1): this {
     this.at.makeRotationY(yaw).scale(V.setScalar(scale)).setPosition(x, y, z);
     return this;
@@ -35,7 +36,6 @@ export class Mesher {
     this.at.identity();
     return this;
   }
-  /** Colour of the next solids, with `shade` of variation from face to face. */
   paint(hex: string, shade = 0.05): this {
     C.set(hex);
     this.r = C.r;
@@ -73,7 +73,7 @@ export class Mesher {
     put(cx, cy, cz);
   }
   /** Corners in order, seen from outside anticlockwise. */
-  quad(a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[]): void {
+  quad(a: P3, b: P3, c: P3, d: P3): void {
     this.tri(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
     this.tri(a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2], true);
   }
@@ -90,14 +90,6 @@ export class Mesher {
     this.quad(p[6], p[7], p[3], p[2]);
     this.quad(p[0], p[1], p[5], p[4]);
     return this;
-  }
-  /** A stick between two points. */
-  beam(ax: number, ay: number, az: number, bx: number, by: number, bz: number, thick: number): this {
-    const dx = bx - ax;
-    const dy = by - ay;
-    const dz = bz - az;
-    const l = Math.hypot(dx, dy, dz);
-    return this.box((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, thick, thick, l, Math.atan2(dx, dz), -Math.asin(dy / l));
   }
   /** A round, tapering column standing on (x, y, z). Zero radius at either end makes a cone. */
   cyl(x: number, y: number, z: number, r0: number, r1: number, h: number, sides = 8, cap = true, turn = 0): this {
@@ -117,13 +109,6 @@ export class Mesher {
     }
     return this;
   }
-  /** A pitched roof, ridge along x, standing on (0, y, 0). */
-  gable(y: number, w: number, d: number, h: number, over = 0.45, thick = 0.22): this {
-    const l = Math.hypot(d / 2 + over, h * (1 + over / (d / 2)));
-    const pitch = Math.atan2(h, d / 2);
-    for (const s of [1, -1]) this.box(0, y + h - (Math.sin(pitch) * l) / 2 + thick * 0.4, (s * Math.cos(pitch) * l) / 2, w + over * 2, thick, l + thick * 0.4, 0, s * pitch);
-    return this;
-  }
   /** The wall under a pitched roof. */
   gableEnd(y: number, w: number, d: number, h: number): this {
     for (const s of [1, -1]) {
@@ -133,18 +118,11 @@ export class Mesher {
     }
     return this;
   }
-  /** A rough boulder, box-like enough that what you see is what you hit. */
   rock(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw: number, seed: number, square = 0.6): this {
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
-    const p = BALL.map(([a, b, d]) => {
-      const box = 1 / Math.max(Math.abs(a), Math.abs(b), Math.abs(d));
-      const k = (1 + (box - 1) * square) * (0.86 + noise2(a * 2.1 + seed * 7.3, b * 2.1 + d * 3.7, 77) * 0.26);
-      const u = a * k * hx;
-      const w = d * k * hz;
-      return [x + u * c + w * s, y + b * k * hy, z - u * s + w * c];
-    });
-    for (const [i, j, k] of FACES) this.tri(...(p[i] as [number, number, number]), ...(p[j] as [number, number, number]), ...(p[k] as [number, number, number]));
+    const p = boulder(hx, hy, hz, seed, square).map(([a, b, d]): Corner => [x + a * c + d * s, y + b, z - a * s + d * c]);
+    for (const [i, j, k] of FACES) this.tri(...p[i], ...p[j], ...p[k]);
     return this;
   }
 
@@ -154,25 +132,5 @@ export class Mesher {
     g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(0, this.n), 3, true));
     g.computeBoundingSphere();
     return g;
-  }
-}
-
-// A ball of 80 faces, as shared corners.
-const BALL: number[][] = [];
-const FACES: [number, number, number][] = [];
-{
-  const g = new THREE.IcosahedronGeometry(1, 1).getAttribute('position');
-  const seen = new Map<string, number>();
-  for (let i = 0; i < g.count; i += 3) {
-    const f = [0, 1, 2].map((k) => {
-      const v = [g.getX(i + k), g.getY(i + k), g.getZ(i + k)];
-      const key = v.map((q) => q.toFixed(3)).join();
-      if (!seen.has(key)) {
-        seen.set(key, BALL.length);
-        BALL.push(v);
-      }
-      return seen.get(key)!;
-    });
-    FACES.push(f as [number, number, number]);
   }
 }

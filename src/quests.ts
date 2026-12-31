@@ -2,28 +2,30 @@ import { today } from './gen/spec';
 
 /** What can happen on a ride that a quest may ask for. */
 export type Deed = 'finish' | 'random' | 'today' | 'flip' | 'front' | 'double' | 'smash' | 'speed' | 'metres' | 'drift' | 'air' | 'road' | 'best';
+/** Every quest pays the same. */
+const PAY = 20;
 export interface Quest { deed: Deed; text: string; goal: number; pay: number; /** Added after the numbers. */ unit?: string }
 
 /** One of each list a day: a warm-up, a bit of work, and a real challenge. */
 export const QUESTS: readonly (readonly Quest[])[] = [
   [
-    { deed: 'random', text: 'Reach the goal on a random map', goal: 1, pay: 30 },
-    { deed: 'flip', text: 'Land 5 flips', goal: 5, pay: 30 },
-    { deed: 'finish', text: 'Reach any goal twice', goal: 2, pay: 30 },
-    { deed: 'smash', text: 'Smash through 5 things', goal: 5, pay: 30 },
+    { deed: 'random', text: 'Reach the goal on a random map', goal: 1, pay: PAY },
+    { deed: 'flip', text: 'Land 5 flips', goal: 5, pay: PAY },
+    { deed: 'finish', text: 'Reach any goal twice', goal: 2, pay: PAY },
+    { deed: 'smash', text: 'Smash through 5 things', goal: 5, pay: PAY },
   ],
   [
-    { deed: 'metres', text: 'Ride 6 kilometres', goal: 6000, pay: 50, unit: 'm' },
-    { deed: 'speed', text: 'Go 165 km/h', goal: 165, pay: 50, unit: 'km/h' },
-    { deed: 'front', text: 'Land 3 front flips', goal: 3, pay: 50 },
-    { deed: 'drift', text: 'Drift for 12 seconds', goal: 12, pay: 50, unit: 's' },
-    { deed: 'air', text: 'Spend 30 seconds in the air', goal: 30, pay: 50, unit: 's' },
+    { deed: 'metres', text: 'Ride 6 kilometres', goal: 6000, pay: PAY, unit: 'm' },
+    { deed: 'speed', text: 'Go 165 km/h', goal: 165, pay: PAY, unit: 'km/h' },
+    { deed: 'front', text: 'Land 3 front flips', goal: 3, pay: PAY },
+    { deed: 'drift', text: 'Drift for 12 seconds', goal: 12, pay: PAY, unit: 's' },
+    { deed: 'air', text: 'Spend 30 seconds in the air', goal: 30, pay: PAY, unit: 's' },
   ],
   [
-    { deed: 'double', text: 'Land a double flip', goal: 1, pay: 80 },
-    { deed: 'road', text: 'Finish faster than the road time', goal: 1, pay: 80 },
-    { deed: 'best', text: 'Beat your own best time', goal: 1, pay: 80 },
-    { deed: 'today', text: 'Finish today’s map 3 times', goal: 3, pay: 80 },
+    { deed: 'double', text: 'Land a double flip', goal: 1, pay: PAY },
+    { deed: 'road', text: 'Finish faster than the road time', goal: 1, pay: PAY },
+    { deed: 'best', text: 'Beat your own best time', goal: 1, pay: PAY },
+    { deed: 'today', text: 'Finish today’s map 3 times', goal: 3, pay: PAY },
   ],
 ];
 /** The same three for everyone, and never the same one two days running. */

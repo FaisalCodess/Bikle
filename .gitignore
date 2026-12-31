@@ -3,3 +3,6 @@ dist
 dist-server
 data
 *.log
+.env
+.env.*
+!.env.example

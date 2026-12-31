@@ -1,0 +1,586 @@
+# English|Español|Français|Deutsch|Português|العربية
+# {n} is a number or a time, {} is any other text. Lines that start with # are left out.
+
+# Main menu
+Main menu|Menú principal|Menu principal|Hauptmenü|Menu principal|القائمة الرئيسية
+Daily|Diario|Du jour|Täglich|Diário|يومي
+Random|Al azar|Au hasard|Zufall|Aleatório|عشوائي
+Saved|Guardados|Gardées|Gemerkt|Salvos|المحفوظة
+Leaderboard|Clasificación|Classement|Bestenliste|Classificação|لوحة الصدارة
+Full leaderboard|Clasificación completa|Classement complet|Ganze Bestenliste|Classificação completa|لوحة الصدارة كاملة
+Ride|Conducir|Rouler|Losfahren|Pilotar|انطلق
+Garage|Garaje|Garage|Garage|Garagem|المرآب
+Boxes|Cajas|Caisses|Kisten|Caixas|الصناديق
+Shop|Tienda|Boutique|Laden|Loja|المتجر
+Settings|Ajustes|Réglages|Einstellungen|Ajustes|الإعدادات
+Free|Gratis|Gratuit|Gratis|Grátis|مجاني
+New map|Mapa nuevo|Nouvelle carte|Neue Karte|Novo mapa|خريطة جديدة
+New map in|Mapa nuevo en|Nouvelle carte dans|Neue Karte in|Novo mapa em|خريطة جديدة بعد
+Today’s map|Mapa de hoy|Carte du jour|Heutige Karte|Mapa de hoje|خريطة اليوم
+By road|Por la carretera|Par la route|Auf der Straße|Pela estrada|عبر الطريق
+Long way|Camino largo|Le long trajet|Der lange Weg|Caminho longo|الطريق الطويل
+By road {n}|Por la carretera {n}|Par la route {n}|Auf der Straße {n}|Pela estrada {n}|عبر الطريق {n}
+Long way {n}|Camino largo {n}|Le long trajet {n}|Der lange Weg {n}|Caminho longo {n}|الطريق الطويل {n}
+Best {n}|Mejor {n}|Record {n}|Bestzeit {n}|Melhor {n}|الأفضل {n}
+Your best|Tu mejor tiempo|Ton record|Deine Bestzeit|Seu melhor|أفضل وقت لك
+Your Best|Tu mejor|Ton record|Dein Bester|Seu melhor|أفضل ما لديك
+Your best:|Tu mejor tiempo:|Ton record :|Deine Bestzeit:|Seu melhor:|أفضل وقت لك:
+none yet|aún ninguno|pas encore|noch keine|nenhum ainda|لا يوجد بعد
+None yet|Aún ninguno|Pas encore|Noch keine|Nenhum ainda|لا يوجد بعد
+Not ridden|Sin recorrer|Pas encore roulée|Nicht gefahren|Não pilotado|لم تُجرَّب
+Starting Bikle…|Iniciando Bikle…|Bikle démarre…|Bikle startet…|Iniciando o Bikle…|جارٍ تشغيل Bikle…
+Be the first|Sé el primero|Sois le premier|Sei der Erste|Seja o primeiro|كن الأول
+{n} rider|{n} piloto|{n} pilote|{n} Fahrer|{n} piloto|{n} متسابق
+{n} riders|{n} pilotos|{n} pilotes|{n} Fahrer|{n} pilotos|{n} متسابقين
+Nothing saved yet|Aún no hay nada guardado|Rien de gardé pour l’instant|Noch nichts gemerkt|Nada salvo ainda|لا شيء محفوظ بعد
+Press the bookmark on a map you like, and it will wait for you here.|Pulsa el marcador en un mapa que te guste y te esperará aquí.|Appuie sur le marque-page d’une carte qui te plaît, elle t’attendra ici.|Drück auf das Lesezeichen einer Karte, die dir gefällt, dann wartet sie hier auf dich.|Toque no marcador de um mapa de que você goste e ele vai esperar por você aqui.|اضغط على علامة الحفظ في خريطة تعجبك وستجدها هنا بانتظارك.
+Link copied|Enlace copiado|Lien copié|Link kopiert|Link copiado|تم نسخ الرابط
+Clipboard blocked|Portapapeles bloqueado|Presse-papiers bloqué|Zwischenablage gesperrt|Área de transferência bloqueada|الحافظة محظورة
+This map couldn’t be built. Try another one.|No se pudo construir este mapa. Prueba con otro.|Cette carte n’a pas pu être construite. Essaies-en une autre.|Diese Karte ließ sich nicht bauen. Probier eine andere.|Não foi possível construir este mapa. Tente outro.|تعذّر بناء هذه الخريطة. جرّب غيرها.
+The map builder stopped working|El constructor de mapas dejó de funcionar|Le constructeur de cartes s’est arrêté|Der Kartenbauer ist ausgefallen|O construtor de mapas parou de funcionar|توقّف باني الخرائط عن العمل
+Start|Salida|Départ|Start|Largada|البداية
+Goal|Meta|Arrivée|Ziel|Chegada|الهدف
+Close|Cerrar|Fermer|Schließen|Fechar|إغلاق
+Back|Atrás|Retour|Zurück|Voltar|رجوع
+Done|Listo|Terminé|Fertig|Pronto|تم
+Your Bikles: open the shop|Tus Bikles: abrir la tienda|Tes Bikles : ouvrir la boutique|Deine Bikles: Laden öffnen|Seus Bikles: abrir a loja|رصيدك من Bikles: افتح المتجر
+Get more Bikles|Conseguir más Bikles|Obtenir plus de Bikles|Mehr Bikles holen|Conseguir mais Bikles|احصل على المزيد من Bikles
+Today’s quests|Misiones de hoy|Quêtes du jour|Heutige Aufgaben|Missões de hoje|مهام اليوم
+Your name|Tu nombre|Ton nom|Dein Name|Seu nome|اسمك
+Music (M)|Música (M)|Musique (M)|Musik (M)|Música (M)|الموسيقى (M)
+Full screen (F)|Pantalla completa (F)|Plein écran (F)|Vollbild (F)|Tela cheia (F)|ملء الشاشة (F)
+Turn the music off|Quitar la música|Couper la musique|Musik ausschalten|Desligar a música|إيقاف الموسيقى
+Turn the music on|Poner la música|Mettre la musique|Musik einschalten|Ligar a música|تشغيل الموسيقى
+Map number or any word|Número de mapa o cualquier palabra|Numéro de carte ou n’importe quel mot|Kartennummer oder irgendein Wort|Número do mapa ou qualquer palavra|رقم الخريطة أو أي كلمة
+The day before|El día anterior|La veille|Der Tag davor|O dia anterior|اليوم السابق
+The day after|El día siguiente|Le lendemain|Der Tag danach|O dia seguinte|اليوم التالي
+Save this map|Guardar este mapa|Garder cette carte|Diese Karte merken|Salvar este mapa|احفظ هذه الخريطة
+Copy a link to this map|Copiar un enlace a este mapa|Copier un lien vers cette carte|Link zu dieser Karte kopieren|Copiar um link para este mapa|انسخ رابط هذه الخريطة
+The map from above|El mapa desde arriba|La carte vue du ciel|Die Karte von oben|O mapa visto de cima|الخريطة من الأعلى
+Everyone in the world gets it at the same moment: {} your time|Todo el mundo lo recibe a la vez: a las {}, tu hora|Tout le monde la reçoit au même moment : {}, heure locale|Alle auf der Welt bekommen sie im selben Moment: {} deiner Zeit|Todo mundo recebe no mesmo instante: {} no seu horário|يحصل عليها الجميع في اللحظة نفسها: {} بتوقيتك
+
+# Kinds of land
+River country|Tierra de ríos|Pays des rivières|Flussland|Terra dos rios|بلاد الأنهار
+The mountain|La montaña|La montagne|Der Berg|A montanha|الجبل
+Serpent island|Isla serpiente|L’île serpent|Schlangeninsel|Ilha serpente|جزيرة الأفعى
+Lakeland|Tierra de lagos|Pays des lacs|Seenland|Terra dos lagos|أرض البحيرات
+The gorge|El desfiladero|La gorge|Die Schlucht|O desfiladeiro|الوادي السحيق
+Downhill|Cuesta abajo|La descente|Bergab|Ladeira abaixo|المنحدر
+Rolling hills|Colinas onduladas|Collines ondulantes|Hügelland|Colinas ondulantes|التلال المتموجة
+Two islands|Dos islas|Deux îles|Zwei Inseln|Duas ilhas|جزيرتان
+The volcano|El volcán|Le volcan|Der Vulkan|O vulcão|البركان
+Coral atoll|Atolón de coral|Atoll de corail|Korallenatoll|Atol de coral|جزيرة مرجانية
+Giant steps|Escalones gigantes|Marches géantes|Riesenstufen|Degraus gigantes|درجات عملاقة
+Stone forest|Bosque de piedra|Forêt de pierre|Steinwald|Floresta de pedra|غابة الحجر
+Archipelago|Archipiélago|Archipel|Inselgruppe|Arquipélago|أرخبيل
+The great wall|La gran muralla|La grande muraille|Die große Mauer|A grande muralha|السور العظيم
+No road: islets|Sin carretera: islotes|Sans route : îlots|Keine Straße: Inselchen|Sem estrada: ilhotas|بلا طريق: جزر صغيرة
+No road: pillars|Sin carretera: pilares|Sans route : piliers|Keine Straße: Säulen|Sem estrada: pilares|بلا طريق: أعمدة
+Green coast|Costa verde|Côte verte|Grüne Küste|Costa verde|الساحل الأخضر
+Copper woods|Bosque de cobre|Bois de cuivre|Kupferwald|Bosque de cobre|غابة النحاس
+Red desert|Desierto rojo|Désert rouge|Rote Wüste|Deserto vermelho|الصحراء الحمراء
+Frozen isle|Isla helada|Île gelée|Eisinsel|Ilha congelada|الجزيرة المتجمدة
+Lava field|Campo de lava|Champ de lave|Lavafeld|Campo de lava|حقل الحمم
+Blossom valley|Valle en flor|Vallée en fleurs|Blütental|Vale das flores|وادي الأزهار
+Palm jungle|Selva de palmeras|Jungle de palmiers|Palmendschungel|Selva de palmeiras|أدغال النخيل
+Violet moor|Páramo violeta|Lande violette|Violettes Moor|Charneca violeta|المستنقع البنفسجي
+
+# Pit board
+Pit board|Pizarra de boxes|Panneau des stands|Boxentafel|Placa dos boxes|لوحة الصيانة
+New in|Nuevas en|Nouvelles dans|Neue in|Novas em|جديدة بعد
+Collect|Recoger|Prendre|Abholen|Coletar|استلم
+Collected|Recogido|Pris|Abgeholt|Coletado|تم الاستلام
+Collect {n} Bikles|Recoger {n} Bikles|Prendre {n} Bikles|{n} Bikles abholen|Coletar {n} Bikles|استلم {n} Bikles
+Pays {n} Bikles|Da {n} Bikles|Rapporte {n} Bikles|Bringt {n} Bikles|Vale {n} Bikles|المكافأة {n} Bikles
+{n} on the pit board|{n} en la pizarra de boxes|{n} au panneau des stands|{n} an der Boxentafel|{n} na placa dos boxes|{n} على لوحة الصيانة
+Reach the goal on a random map|Llega a la meta en un mapa al azar|Atteins l’arrivée sur une carte au hasard|Erreiche das Ziel auf einer Zufallskarte|Chegue ao fim em um mapa aleatório|بلغ الهدف في خريطة عشوائية
+Land 5 flips|Completa 5 volteretas|Réussis 5 saltos|Lande 5 Überschläge|Acerte 5 mortais|اهبط بسلام بعد 5 شقلبات
+Reach any goal twice|Llega dos veces a cualquier meta|Atteins deux fois une arrivée|Erreiche zweimal irgendein Ziel|Chegue duas vezes a qualquer fim|بلغ أي هدف مرتين
+Smash through 5 things|Atraviesa 5 cosas rompiéndolas|Fracasse 5 choses|Durchbrich 5 Sachen|Quebre 5 coisas|حطّم 5 أشياء
+Ride 6 kilometres|Recorre 6 kilómetros|Roule 6 kilomètres|Fahre 6 Kilometer|Pilote por 6 quilômetros|اقطع 6 كيلومترات
+Go 165 km/h|Alcanza 165 km/h|Atteins 165 km/h|Fahre 165 km/h|Chegue a 165 km/h|بلغ سرعة 165 كم/س
+Land 3 front flips|Completa 3 volteretas hacia delante|Réussis 3 saltos avant|Lande 3 Vorwärtssaltos|Acerte 3 mortais para frente|اهبط بعد 3 شقلبات أمامية
+Drift for 12 seconds|Derrapa durante 12 segundos|Dérape pendant 12 secondes|Drifte 12 Sekunden lang|Faça drift por 12 segundos|انجرف لمدة 12 ثانية
+Spend 30 seconds in the air|Pasa 30 segundos en el aire|Passe 30 secondes en l’air|Sei 30 Sekunden in der Luft|Passe 30 segundos no ar|ابقَ 30 ثانية في الهواء
+Land a double flip|Completa una voltereta doble|Réussis un double salto|Lande einen Doppelsalto|Acerte um mortal duplo|اهبط بعد شقلبة مزدوجة
+Finish faster than the road time|Termina más rápido que el tiempo de la carretera|Finis plus vite que le temps par la route|Sei schneller als die Straßenzeit|Termine mais rápido que o tempo da estrada|أنهِ أسرع من وقت الطريق
+Beat your own best time|Supera tu mejor tiempo|Bats ton propre record|Schlag deine eigene Bestzeit|Supere seu melhor tempo|حطّم أفضل وقت لك
+Finish today’s map 3 times|Termina 3 veces el mapa de hoy|Finis 3 fois la carte du jour|Beende die heutige Karte dreimal|Termine o mapa de hoje 3 vezes|أنهِ خريطة اليوم 3 مرات
+
+# Pause and finish
+Paused|En pausa|Pause|Pause|Pausado|متوقف مؤقتًا
+Ride on|Seguir|Continuer|Weiterfahren|Continuar|تابع
+Restart|Reiniciar|Recommencer|Neustart|Recomeçar|من البداية
+Change map|Cambiar de mapa|Changer de carte|Andere Karte|Trocar de mapa|غيّر الخريطة
+Ghosts|Fantasmas|Fantômes|Geister|Fantasmas|الأشباح
+Ghost|Fantasma|Fantôme|Geist|Fantasma|شبح
+Ride against your best run|Competir contra tu mejor carrera|Rouler contre ton record|Gegen deine beste Fahrt fahren|Correr contra sua melhor corrida|سابق أفضل جولة لك
+Your time, still running|Tu tiempo, sigue corriendo|Ton temps, toujours en cours|Deine Zeit, sie läuft noch|Seu tempo, ainda correndo|وقتك، ما زال يعمل
+Where you are on the map|Dónde estás en el mapa|Où tu es sur la carte|Wo du auf der Karte bist|Onde você está no mapa|موقعك على الخريطة
+The way you went|El camino que seguiste|Le chemin que tu as pris|Dein Weg|O caminho que você fez|المسار الذي سلكته
+Finish|Meta|Arrivée|Im Ziel|Chegada|النهاية
+Same time|Mismo tiempo|Même temps|Gleiche Zeit|Mesmo tempo|الوقت نفسه
+Your best before|Tu mejor tiempo anterior|Ton record d’avant|Deine Bestzeit bisher|Seu melhor anterior|أفضل وقت سابق لك
+Sending your time…|Enviando tu tiempo…|Envoi de ton temps…|Deine Zeit wird gesendet…|Enviando seu tempo…|جارٍ إرسال وقتك…
+You are|Vas en el|Tu es|Du bist|Você está em|أنت
+number {n}|puesto {n}|numéro {n}|Nummer {n}|{n}º lugar|رقم {n}
+of {n}|de {n}|sur {n}|von {n}|de {n}|من {n}
+First finish. Now find a shortcut.|Primera llegada. Ahora busca un atajo.|Première arrivée. Trouve maintenant un raccourci.|Zum ersten Mal im Ziel. Jetzt such eine Abkürzung.|Primeira chegada. Agora ache um atalho.|أول وصول لك. والآن ابحث عن طريق مختصر.
+New best|Nuevo récord|Nouveau record|Neue Bestzeit|Novo recorde|رقم قياسي جديد
+As fast as your best|Tan rápido como tu mejor tiempo|Aussi vite que ton record|So schnell wie deine Bestzeit|Tão rápido quanto seu melhor|بسرعة أفضل وقت لك
+Your number {n} on this map|Tu puesto {n} en este mapa|Ton numéro {n} sur cette carte|Deine Nummer {n} auf dieser Karte|Seu {n}º melhor neste mapa|وقتك رقم {n} على هذه الخريطة
+{n} s faster than the road|{n} s más rápido que la carretera|{n} s plus vite que la route|{n} s schneller als die Straße|{n} s mais rápido que a estrada|أسرع من الطريق بـ {n} ث
+{n} s faster than the long way round|{n} s más rápido que el camino largo|{n} s plus vite que le long trajet|{n} s schneller als der lange Weg|{n} s mais rápido que o caminho longo|أسرع من الطريق الطويل بـ {n} ث
+The leaderboard can’t be reached. Your time is saved here.|No se puede acceder a la clasificación. Tu tiempo queda guardado aquí.|Le classement est injoignable. Ton temps est gardé ici.|Die Bestenliste ist nicht erreichbar. Deine Zeit ist hier gespeichert.|Não foi possível acessar a classificação. Seu tempo está salvo aqui.|تعذّر الوصول إلى لوحة الصدارة. وقتك محفوظ هنا.
+Only runs under {n} minutes go on the leaderboard.|Solo entran en la clasificación las carreras de menos de {n} minutos.|Seuls les parcours de moins de {n} minutes vont au classement.|Nur Fahrten unter {n} Minuten kommen in die Bestenliste.|Só corridas com menos de {n} minutos entram na classificação.|الجولات الأقل من {n} دقائق فقط تدخل لوحة الصدارة.
+Nobody is on it yet.|Todavía no hay nadie.|Il n’y a encore personne.|Noch steht niemand darauf.|Ainda não há ninguém.|لا أحد فيها بعد.
+First place!|¡Primer puesto!|Première place !|Erster Platz!|Primeiro lugar!|المركز الأول!
+Second place!|¡Segundo puesto!|Deuxième place !|Zweiter Platz!|Segundo lugar!|المركز الثاني!
+Third place!|¡Tercer puesto!|Troisième place !|Dritter Platz!|Terceiro lugar!|المركز الثالث!
+Map #{n}, {}, is over, and you finished it in the top ten.|El mapa n.º {n}, {}, ha terminado y quedaste entre los diez primeros.|La carte n° {n}, {}, est terminée et tu finis dans les dix premiers.|Karte #{n}, {}, ist vorbei, und du bist unter den ersten zehn.|O mapa nº {n}, {}, acabou e você ficou entre os dez primeiros.|انتهت الخريطة رقم {n}، {}، وكنت ضمن العشرة الأوائل.
+Place {n}!|¡Puesto {n}!|Place {n} !|Platz {n}!|{n}º lugar!|المركز {n}!
+Places {n} to {n} win|Los puestos {n} a {n} ganan|Les places {n} à {n} gagnent|Die Plätze {n} bis {n} gewinnen|Os lugares {n} a {n} ganham|المراكز من {n} إلى {n} تربح
+Take it|Recoger|Prendre|Nehmen|Pegar|استلمها
+If this place holds until the day ends|Si mantienes este puesto hasta el final del día|Si cette place tient jusqu’à la fin du jour|Wenn dieser Platz bis zum Ende des Tages hält|Se esta posição durar até o fim do dia|إذا ثبت هذا المركز حتى نهاية اليوم
+
+# Leaderboard
+Today|Hoy|Aujourd’hui|Heute|Hoje|اليوم
+Random map|Mapa al azar|Carte au hasard|Zufallskarte|Mapa aleatório|خريطة عشوائية
+Show more|Mostrar más|Afficher plus|Mehr zeigen|Mostrar mais|عرض المزيد
+When this day ends, the first three win|Al acabar el día, los tres primeros ganan|À la fin du jour, les trois premiers gagnent|Am Ende des Tages gewinnen die ersten drei|Quando o dia acabar, os três primeiros ganham|عند انتهاء اليوم يربح الثلاثة الأوائل
+and|y|et|und|e|و
+Loading times…|Cargando tiempos…|Chargement des temps…|Zeiten werden geladen…|Carregando tempos…|جارٍ تحميل الأوقات…
+Loading…|Cargando…|Chargement…|Lädt…|Carregando…|جارٍ التحميل…
+Replay|Repetición|Revoir|Ansehen|Replay|إعادة
+Not available|No disponible|Indisponible|Nicht verfügbar|Indisponível|غير متاح
+Nobody has finished this map yet. Be the first.|Nadie ha terminado este mapa todavía. Sé el primero.|Personne n’a encore fini cette carte. Sois le premier.|Noch niemand hat diese Karte geschafft. Sei der Erste.|Ninguém terminou este mapa ainda. Seja o primeiro.|لم يُنهِ أحد هذه الخريطة بعد. كن الأول.
+{} Your times are still saved in this browser.|{} Tus tiempos siguen guardados en este navegador.|{} Tes temps restent gardés dans ce navigateur.|{} Deine Zeiten bleiben in diesem Browser gespeichert.|{} Seus tempos continuam salvos neste navegador.|{} أوقاتك ما زالت محفوظة في هذا المتصفح.
+The leaderboard can’t be reached.|No se puede acceder a la clasificación.|Le classement est injoignable.|Die Bestenliste ist nicht erreichbar.|Não foi possível acessar a classificação.|تعذّر الوصول إلى لوحة الصدارة.
+The leaderboard isn’t running here.|La clasificación no está activa aquí.|Le classement ne tourne pas ici.|Die Bestenliste läuft hier nicht.|A classificação não está ativa aqui.|لوحة الصدارة لا تعمل هنا.
+The leaderboard hit a problem.|La clasificación tuvo un problema.|Le classement a eu un problème.|Die Bestenliste hat ein Problem.|A classificação teve um problema.|واجهت لوحة الصدارة مشكلة.
+Too many requests. Wait a minute.|Demasiadas peticiones. Espera un minuto.|Trop de demandes. Attends une minute.|Zu viele Anfragen. Warte eine Minute.|Pedidos demais. Espere um minuto.|طلبات كثيرة جدًا. انتظر دقيقة.
+That run doesn’t reach the goal when it is ridden again.|Esa carrera no llega a la meta al repetirla.|Ce parcours n’atteint pas l’arrivée quand on le rejoue.|Diese Fahrt erreicht beim Nachfahren das Ziel nicht.|Essa corrida não chega ao fim quando é refeita.|هذه الجولة لا تبلغ الهدف عند إعادتها.
+That run is gone.|Esa carrera ya no está.|Ce parcours n’existe plus.|Diese Fahrt gibt es nicht mehr.|Essa corrida não existe mais.|هذه الجولة لم تعد موجودة.
+{n} riders in total|{n} pilotos en total|{n} pilotes au total|Insgesamt {n} Fahrer|{n} pilotos no total|المجموع {n} متسابق
+{n} riders in total, you are number {n}|{n} pilotos en total, vas en el puesto {n}|{n} pilotes au total, tu es numéro {n}|Insgesamt {n} Fahrer, du bist Nummer {n}|{n} pilotos no total, você está em {n}º|المجموع {n} متسابق، وأنت رقم {n}
+{n} ghosts is the most. Turn one off first.|{n} fantasmas es el máximo. Quita uno primero.|{n} fantômes au maximum. Retires-en un d’abord.|Mehr als {n} Geister gehen nicht. Schalte erst einen aus.|O máximo é {n} fantasmas. Desligue um primeiro.|الحد الأقصى {n} أشباح. أوقف واحدًا أولًا.
+{n} of {n} ghosts on this map|{n} de {n} fantasmas en este mapa|{n} fantômes sur {n} sur cette carte|{n} von {n} Geistern auf dieser Karte|{n} de {n} fantasmas neste mapa|{n} من {n} أشباح على هذه الخريطة
+Pick up to {n} ghosts to ride against|Elige hasta {n} fantasmas contra los que correr|Choisis jusqu’à {n} fantômes à affronter|Wähl bis zu {n} Geister als Gegner|Escolha até {n} fantasmas para enfrentar|اختر حتى {n} أشباح لتسابقها
+Ride against this ghost|Competir contra este fantasma|Rouler contre ce fantôme|Gegen diesen Geist fahren|Correr contra este fantasma|سابق هذا الشبح
+Watch this run|Ver esta carrera|Regarder ce parcours|Diese Fahrt ansehen|Assistir a esta corrida|شاهد هذه الجولة
+
+# Replay
+Your run|Tu carrera|Ton parcours|Deine Fahrt|Sua corrida|جولتك
+Camera|Cámara|Caméra|Kamera|Câmera|الكاميرا
+Pause|Pausa|Pause|Pause|Pausar|إيقاف مؤقت
+Play|Reproducir|Lecture|Abspielen|Reproduzir|تشغيل
+Watch again|Ver otra vez|Revoir|Nochmal ansehen|Assistir de novo|شاهد مجددًا
+Where in the run|Momento de la carrera|Moment du parcours|Stelle in der Fahrt|Momento da corrida|موضع الجولة
+Speed|Velocidad|Vitesse|Tempo|Velocidade|السرعة
+Nothing to watch|No hay nada que ver|Rien à voir|Nichts anzusehen|Nada para assistir|لا شيء لمشاهدته
+
+# While riding
+Crash|Choque|Accident|Unfall|Batida|اصطدام
+Rough landing|Aterrizaje brusco|Atterrissage brutal|Harte Landung|Pouso bruto|هبوط خشن
+Into the lava|A la lava|Dans la lave|In die Lava|Na lava|في الحمم
+Into the water|Al agua|À l’eau|Ins Wasser|Na água|في الماء
+New best!|¡Nuevo récord!|Nouveau record !|Neue Bestzeit!|Novo recorde!|رقم قياسي جديد!
+Finish!|¡Meta!|Arrivée !|Im Ziel!|Chegada!|وصلت!
+Front flip|Voltereta adelante|Salto avant|Vorwärtssalto|Mortal para frente|شقلبة أمامية
+Backflip|Voltereta atrás|Salto arrière|Rückwärtssalto|Mortal para trás|شقلبة خلفية
+Merge flip|Voltereta mixta|Salto mixte|Mischsalto|Mortal misto|شقلبة مدمجة
+Double front flip|Doble voltereta adelante|Double salto avant|Doppelter Vorwärtssalto|Duplo mortal para frente|شقلبة أمامية مزدوجة
+Double backflip|Doble voltereta atrás|Double salto arrière|Doppelter Rückwärtssalto|Duplo mortal para trás|شقلبة خلفية مزدوجة
+Triple front flip|Triple voltereta adelante|Triple salto avant|Dreifacher Vorwärtssalto|Triplo mortal para frente|شقلبة أمامية ثلاثية
+Triple backflip|Triple voltereta atrás|Triple salto arrière|Dreifacher Rückwärtssalto|Triplo mortal para trás|شقلبة خلفية ثلاثية
+Triple merge flip|Triple voltereta mixta|Triple salto mixte|Dreifacher Mischsalto|Triplo mortal misto|شقلبة مدمجة ثلاثية
+Quad front flip|Cuádruple voltereta adelante|Quadruple salto avant|Vierfacher Vorwärtssalto|Quádruplo mortal para frente|شقلبة أمامية رباعية
+Quad backflip|Cuádruple voltereta atrás|Quadruple salto arrière|Vierfacher Rückwärtssalto|Quádruplo mortal para trás|شقلبة خلفية رباعية
+Quad merge flip|Cuádruple voltereta mixta|Quadruple salto mixte|Vierfacher Mischsalto|Quádruplo mortal misto|شقلبة مدمجة رباعية
+{n}x front flip|{n}x voltereta adelante|{n}x salto avant|{n}x Vorwärtssalto|{n}x mortal para frente|{n}x شقلبة أمامية
+{n}x backflip|{n}x voltereta atrás|{n}x salto arrière|{n}x Rückwärtssalto|{n}x mortal para trás|{n}x شقلبة خلفية
+{n}x merge flip|{n}x voltereta mixta|{n}x salto mixte|{n}x Mischsalto|{n}x mortal misto|{n}x شقلبة مدمجة
+Chase camera|Cámara de persecución|Caméra de poursuite|Verfolgerkamera|Câmera de perseguição|كاميرا المطاردة
+Free camera|Cámara libre|Caméra libre|Freie Kamera|Câmera livre|كاميرا حرة
+Stays behind the bike|Se queda detrás de la moto|Reste derrière la moto|Bleibt hinter dem Bike|Fica atrás da moto|تبقى خلف الدراجة
+Turn it with the mouse|Gírala con el ratón|Tourne-la avec la souris|Dreh sie mit der Maus|Gire com o mouse|أدِرها بالفأرة
+Turn it with the right stick|Gírala con el stick derecho|Tourne-la avec le stick droit|Dreh sie mit dem rechten Stick|Gire com o analógico direito|أدِرها بالعصا اليمنى
+Turn it with the left stick|Gírala con el stick izquierdo|Tourne-la avec le stick gauche|Dreh sie mit dem linken Stick|Gire com o analógico esquerdo|أدِرها بالعصا اليسرى
+Drag on the right side to turn it|Arrastra en el lado derecho para girarla|Glisse sur le côté droit pour la tourner|Zieh auf der rechten Seite, um sie zu drehen|Arraste no lado direito para girar|اسحب على الجانب الأيمن لتديرها
+Vibration is off|Vibración desactivada|Vibration coupée|Vibration ist aus|Vibração desligada|الاهتزاز متوقف
+It was disconnecting your controller|Desconectaba tu mando|Elle déconnectait ta manette|Sie hat deinen Controller getrennt|Ela desconectava seu controle|كان يفصل وحدة التحكم
+Bikle couldn’t start|Bikle no pudo iniciarse|Bikle n’a pas pu démarrer|Bikle konnte nicht starten|O Bikle não conseguiu iniciar|تعذّر تشغيل Bikle
+
+# Keys and what they do
+Throttle and steer|Acelerar y girar|Accélérer et tourner|Gas und lenken|Acelerar e virar|تسريع وتوجيه
+Jump|Saltar|Sauter|Springen|Pular|قفز
+In the air: front flip|En el aire: voltereta adelante|En l’air : salto avant|In der Luft: Vorwärtssalto|No ar: mortal para frente|في الهواء: شقلبة أمامية
+In the air: backflip|En el aire: voltereta atrás|En l’air : salto arrière|In der Luft: Rückwärtssalto|No ar: mortal para trás|في الهواء: شقلبة خلفية
+Again in the air, hold: front flip|Otra vez en el aire, mantén: voltereta adelante|Encore en l’air, maintiens : salto avant|In der Luft nochmal halten: Vorwärtssalto|De novo no ar, segure: mortal para frente|مجددًا في الهواء مع الاستمرار: شقلبة أمامية
+Again in the air, hold: backflip|Otra vez en el aire, mantén: voltereta atrás|Encore en l’air, maintiens : salto arrière|In der Luft nochmal halten: Rückwärtssalto|De novo no ar, segure: mortal para trás|مجددًا في الهواء مع الاستمرار: شقلبة خلفية
+In the air, hold: front flip|En el aire, mantén: voltereta adelante|En l’air, maintiens : salto avant|In der Luft halten: Vorwärtssalto|No ar, segure: mortal para frente|في الهواء مع الاستمرار: شقلبة أمامية
+In the air, hold: backflip|En el aire, mantén: voltereta atrás|En l’air, maintiens : salto arrière|In der Luft halten: Rückwärtssalto|No ar, segure: mortal para trás|في الهواء مع الاستمرار: شقلبة خلفية
+Drift: hold while steering|Derrape: mantén al girar|Dérapage : maintiens en tournant|Drift: beim Lenken halten|Drift: segure ao virar|انجراف: استمر بالضغط أثناء التوجيه
+Boost, filled by flips|Turbo, se llena con volteretas|Turbo, rempli par les saltos|Boost, füllt sich durch Saltos|Turbo, enche com mortais|دفعة سرعة، تمتلئ بالشقلبات
+Brake|Frenar|Freiner|Bremsen|Frear|فرامل
+Chase or free camera|Cámara de persecución o libre|Caméra de poursuite ou libre|Verfolger- oder freie Kamera|Câmera de perseguição ou livre|كاميرا المطاردة أو الحرة
+Camera closer or farther|Cámara más cerca o más lejos|Caméra plus près ou plus loin|Kamera näher oder weiter|Câmera mais perto ou mais longe|تقريب الكاميرا أو إبعادها
+Throttle|Acelerar|Accélérer|Gas|Acelerar|تسريع
+Steer left|Girar a la izquierda|Tourner à gauche|Nach links lenken|Virar à esquerda|توجيه لليسار
+Steer right|Girar a la derecha|Tourner à droite|Nach rechts lenken|Virar à direita|توجيه لليمين
+Front flip (hold in the air)|Voltereta adelante (mantén en el aire)|Salto avant (maintenir en l’air)|Vorwärtssalto (in der Luft halten)|Mortal para frente (segure no ar)|شقلبة أمامية (استمر في الهواء)
+Backflip (hold in the air)|Voltereta atrás (mantén en el aire)|Salto arrière (maintenir en l’air)|Rückwärtssalto (in der Luft halten)|Mortal para trás (segure no ar)|شقلبة خلفية (استمر في الهواء)
+Drift|Derrape|Dérapage|Drift|Drift|انجراف
+Boost|Turbo|Turbo|Boost|Turbo|دفعة
+Brake (second button)|Frenar (segundo botón)|Freiner (second bouton)|Bremsen (zweite Taste)|Frear (segundo botão)|فرامل (زر ثانٍ)
+Centre camera|Centrar cámara|Recentrer la caméra|Kamera zentrieren|Centralizar câmera|توسيط الكاميرا
+Camera closer (or mouse wheel)|Cámara más cerca (o rueda del ratón)|Caméra plus près (ou molette)|Kamera näher (oder Mausrad)|Câmera mais perto (ou roda do mouse)|تقريب الكاميرا (أو عجلة الفأرة)
+Camera farther (or mouse wheel)|Cámara más lejos (o rueda del ratón)|Caméra plus loin (ou molette)|Kamera weiter weg (oder Mausrad)|Câmera mais longe (ou roda do mouse)|إبعاد الكاميرا (أو عجلة الفأرة)
+Space|Espacio|Espace|Leertaste|Espaço|المسافة
+Wheel|Rueda|Molette|Mausrad|Roda|العجلة
+Left mouse|Ratón izqdo|Souris gauche|Maus links|Mouse esq.|الفأرة يسار
+Right mouse|Ratón dcho|Souris droite|Maus rechts|Mouse dir.|الفأرة يمين
+Middle mouse|Ratón centro|Souris milieu|Maus Mitte|Mouse meio|الفأرة وسط
+Left Shift|Mayús izqda|Maj gauche|Shift links|Shift esquerdo|Shift يسار
+Right Shift|Mayús dcha|Maj droite|Shift rechts|Shift direito|Shift يمين
+
+# Settings
+General|General|Général|Allgemein|Geral|عام
+Display|Pantalla|Affichage|Anzeige|Tela|العرض
+Audio|Sonido|Audio|Ton|Áudio|الصوت
+Controls|Controles|Commandes|Steuerung|Controles|التحكم
+You|Tú|Toi|Du|Você|أنت
+Name on the leaderboard|Nombre en la clasificación|Nom au classement|Name in der Bestenliste|Nome na classificação|الاسم في لوحة الصدارة
+Language|Idioma|Langue|Sprache|Idioma|اللغة
+Same as the browser|Como el navegador|Comme le navigateur|Wie der Browser|Igual ao navegador|مثل المتصفح
+The game|El juego|Le jeu|Das Spiel|O jogo|اللعبة
+Install as an app|Instalar como app|Installer comme appli|Als App installieren|Instalar como app|ثبّتها كتطبيق
+Install|Instalar|Installer|Installieren|Instalar|تثبيت
+Installed. You will find it beside your other apps.|Instalada. La encontrarás junto a tus otras apps.|Installée. Tu la trouveras avec tes autres applis.|Installiert. Du findest sie bei deinen anderen Apps.|Instalado. Você vai encontrá-lo junto dos outros apps.|تم التثبيت. ستجدها بجانب تطبيقاتك الأخرى.
+A window of its own, and an icon to start it with|Una ventana propia y un icono para abrirlo|Sa propre fenêtre et une icône pour le lancer|Ein eigenes Fenster und ein Symbol zum Starten|Uma janela própria e um ícone para abrir|نافذة خاصة بها وأيقونة لتشغيلها
+Press the Share button in Safari, then “Add to Home Screen”.|Pulsa Compartir en Safari y luego «Añadir a pantalla de inicio».|Appuie sur Partager dans Safari, puis « Sur l’écran d’accueil ».|Tippe in Safari auf Teilen, dann auf „Zum Home-Bildschirm“.|Toque em Compartilhar no Safari e depois em “Adicionar à Tela de Início”.|اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».
+Open the browser’s menu, then press “Add to Home screen”.|Abre el menú del navegador y pulsa «Añadir a pantalla de inicio».|Ouvre le menu du navigateur, puis « Ajouter à l’écran d’accueil ».|Öffne das Browser-Menü und tippe auf „Zum Startbildschirm hinzufügen“.|Abra o menu do navegador e toque em “Adicionar à tela inicial”.|افتح قائمة المتصفح ثم اضغط «إضافة إلى الشاشة الرئيسية».
+Open Edge’s menu, then “More tools”, “Apps”, “Install this site as an app”.|Abre el menú de Edge, luego «Más herramientas», «Aplicaciones», «Instalar este sitio como una aplicación».|Ouvre le menu d’Edge, puis « Autres outils », « Applications », « Installer ce site en tant qu’application ».|Öffne das Edge-Menü, dann „Weitere Tools“, „Apps“, „Diese Site als App installieren“.|Abra o menu do Edge, depois “Mais ferramentas”, “Aplicativos”, “Instalar este site como um aplicativo”.|افتح قائمة Edge ثم «المزيد من الأدوات» ثم «التطبيقات» ثم «تثبيت هذا الموقع كتطبيق».
+Open Chrome’s menu, then “Cast, save and share”, “Install page as app”.|Abre el menú de Chrome, luego «Enviar, guardar y compartir», «Instalar página como aplicación».|Ouvre le menu de Chrome, puis « Caster, enregistrer et partager », « Installer la page en tant qu’appli ».|Öffne das Chrome-Menü, dann „Streamen, speichern und teilen“, „Seite als App installieren“.|Abra o menu do Chrome, depois “Transmitir, salvar e compartilhar”, “Instalar página como app”.|افتح قائمة Chrome ثم «البث والحفظ والمشاركة» ثم «تثبيت الصفحة كتطبيق».
+Open the File menu in Safari, then press “Add to Dock”.|Abre el menú Archivo de Safari y pulsa «Añadir al Dock».|Ouvre le menu Fichier de Safari, puis « Ajouter au Dock ».|Öffne in Safari das Menü „Ablage“, dann „Zum Dock hinzufügen“.|Abra o menu Arquivo do Safari e escolha “Adicionar ao Dock”.|افتح قائمة «ملف» في Safari ثم اضغط «إضافة إلى Dock».
+This browser can’t install games. Chrome and Edge can.|Este navegador no puede instalar juegos. Chrome y Edge sí.|Ce navigateur ne sait pas installer de jeux. Chrome et Edge, si.|Dieser Browser kann keine Spiele installieren. Chrome und Edge können es.|Este navegador não instala jogos. Chrome e Edge instalam.|هذا المتصفح لا يستطيع تثبيت الألعاب. Chrome وEdge يستطيعان.
+Full screen|Pantalla completa|Plein écran|Vollbild|Tela cheia|ملء الشاشة
+Go|Entrar|Activer|An|Entrar|تشغيل
+Leave|Salir|Quitter|Aus|Sair|خروج
+Speed in|Velocidad en|Vitesse en|Tempo in|Velocidade em|السرعة بـ
+Show the controls while riding|Mostrar los controles al conducir|Montrer les commandes en roulant|Steuerung beim Fahren zeigen|Mostrar os controles ao pilotar|إظهار التحكم أثناء القيادة
+At the start|Al inicio|Au début|Am Anfang|No início|في البداية
+Always|Siempre|Toujours|Immer|Sempre|دائمًا
+Never|Nunca|Jamais|Nie|Nunca|أبدًا
+Quick restart|Reinicio rápido|Redémarrage rapide|Schneller Neustart|Reinício rápido|إعادة سريعة
+After water or a crash, back to the start at once|Tras caer al agua o chocar, vuelta inmediata a la salida|Après l’eau ou un accident, retour immédiat au départ|Nach Wasser oder Unfall sofort zurück zum Start|Depois da água ou de uma batida, volta direto à largada|بعد الماء أو الاصطدام، عودة فورية إلى البداية
+Names over ghosts|Nombres sobre los fantasmas|Noms au-dessus des fantômes|Namen über Geistern|Nomes sobre os fantasmas|الأسماء فوق الأشباح
+Start over|Empezar de cero|Repartir de zéro|Von vorn|Começar de novo|البدء من جديد
+All settings back to how they were|Volver a los ajustes originales|Remettre tous les réglages d’origine|Alle Einstellungen zurücksetzen|Voltar todos os ajustes ao original|إعادة كل الإعدادات كما كانت
+Your name, times, Bikles and items stay|Tu nombre, tiempos, Bikles y objetos se quedan|Ton nom, tes temps, tes Bikles et tes objets restent|Name, Zeiten, Bikles und Sachen bleiben|Seu nome, tempos, Bikles e itens ficam|يبقى اسمك وأوقاتك وBikles وأغراضك
+Reset|Restablecer|Réinitialiser|Zurücksetzen|Redefinir|إعادة ضبط
+Sure?|¿Seguro?|Sûr ?|Sicher?|Certeza?|متأكد؟
+Graphics|Gráficos|Graphismes|Grafik|Gráficos|الرسوميات
+Quality|Calidad|Qualité|Qualität|Qualidade|الجودة
+Auto goes down a step when your machine can’t keep up|Automática baja un paso si tu equipo no da abasto|Auto baisse d’un cran si ta machine ne suit pas|Auto geht eine Stufe runter, wenn dein Gerät nicht mitkommt|Auto desce um nível se seu aparelho não acompanhar|ينخفض «تلقائي» درجة إذا لم يلحق جهازك
+Auto|Auto|Auto|Auto|Auto|تلقائي
+Low|Baja|Basse|Niedrig|Baixa|منخفض
+Medium|Media|Moyenne|Mittel|Média|متوسط
+High|Alta|Haute|Hoch|Alta|عالٍ
+Off|No|Non|Aus|Não|إيقاف
+Match quality|Según la calidad|Selon la qualité|Wie Qualität|Conforme a qualidade|حسب الجودة
+Shadows|Sombras|Ombres|Schatten|Sombras|الظلال
+Render distance|Distancia de dibujado|Distance d’affichage|Sichtweite|Distância de renderização|مسافة العرض
+Near|Cerca|Proche|Nah|Perto|قريبة
+Far|Lejos|Loin|Weit|Longe|بعيدة
+As far as it goes|Todo lo posible|Le plus loin possible|So weit es geht|O mais longe possível|أبعد ما يمكن
+Grass|Hierba|Herbe|Gras|Grama|العشب
+Thin|Fina|Clairsemée|Dünn|Rala|خفيف
+Thick|Densa|Dense|Dicht|Densa|كثيف
+Resolution|Resolución|Résolution|Auflösung|Resolução|الدقة
+Lower is faster, higher is sharper|Menos es más rápido, más es más nítido|Plus bas : plus rapide, plus haut : plus net|Niedriger ist schneller, höher ist schärfer|Menor é mais rápido, maior é mais nítido|الأقل أسرع، والأعلى أوضح
+Frames|Fotogramas|Images par seconde|Bilder|Quadros|الإطارات
+Frame limit|Límite de FPS|Limite de FPS|FPS-Grenze|Limite de FPS|حد الإطارات
+Match the screen|Como la pantalla|Comme l’écran|Wie der Bildschirm|Igual à tela|مثل الشاشة
+Uncapped|Sin límite|Sans limite|Unbegrenzt|Sem limite|بلا حد
+Show FPS|Mostrar FPS|Afficher les FPS|FPS zeigen|Mostrar FPS|إظهار FPS
+View|Vista|Vue|Sicht|Visão|المنظور
+Field of view|Campo de visión|Champ de vision|Sichtfeld|Campo de visão|مجال الرؤية
+Wider with speed|Más amplio con la velocidad|Plus large avec la vitesse|Weiter bei Tempo|Mais aberto com a velocidade|يتسع مع السرعة
+The view opens up as you go faster|La vista se abre al ir más rápido|La vue s’ouvre quand tu vas plus vite|Die Sicht wird weiter, je schneller du bist|A visão se abre quando você acelera|يتسع المنظر كلما أسرعت
+Camera shake|Temblor de cámara|Tremblement de caméra|Kamerawackeln|Tremor da câmera|اهتزاز الكاميرا
+Motion blur|Desenfoque de movimiento|Flou de mouvement|Bewegungsunschärfe|Desfoque de movimento|ضبابية الحركة
+Needs medium or high quality|Necesita calidad media o alta|Demande une qualité moyenne ou haute|Braucht mittlere oder hohe Qualität|Precisa de qualidade média ou alta|يحتاج جودة متوسطة أو عالية
+Particles|Partículas|Particules|Partikel|Partículas|الجسيمات
+In the air|En el aire|Dans l’air|In der Luft|No ar|في الهواء
+Snow, leaves, petals and sparks|Nieve, hojas, pétalos y chispas|Neige, feuilles, pétales et étincelles|Schnee, Blätter, Blüten und Funken|Neve, folhas, pétalas e faíscas|ثلج وأوراق وبتلات وشرر
+Dirt off the wheels|Tierra de las ruedas|Terre des roues|Dreck von den Rädern|Terra das rodas|التراب من العجلات
+Less|Poca|Moins|Weniger|Menos|أقل
+Full|Toda|Toute|Voll|Toda|كامل
+On the screen|En la pantalla|À l’écran|Auf dem Bildschirm|Na tela|على الشاشة
+Size|Tamaño|Taille|Größe|Tamanho|الحجم
+Minimap|Minimapa|Mini-carte|Minikarte|Minimapa|الخريطة المصغرة
+Goal marker|Marcador de meta|Repère d’arrivée|Zielmarke|Marcador de chegada|علامة الهدف
+Everything|Todo|Tout|Alles|Tudo|كل شيء
+Volume|Volumen|Volume|Lautstärke|Volume|مستوى الصوت
+Keep the music on in other tabs|Seguir con la música en otras pestañas|Garder la musique dans les autres onglets|Musik in anderen Tabs weiterspielen|Manter a música em outras abas|إبقاء الموسيقى في علامات التبويب الأخرى
+Music|Música|Musique|Musik|Música|الموسيقى
+Music volume|Volumen de la música|Volume de la musique|Musiklautstärke|Volume da música|مستوى الموسيقى
+Riding|Al conducir|En roulant|Beim Fahren|Pilotando|أثناء القيادة
+Engine|Motor|Moteur|Motor|Motor|المحرك
+Landings, crashes, flips|Aterrizajes, choques, volteretas|Atterrissages, accidents, saltos|Landungen, Unfälle, Saltos|Pousos, batidas, mortais|الهبوط والاصطدام والشقلبات
+Wind|Viento|Vent|Wind|Vento|الرياح
+Menus|Menús|Menus|Menüs|Menus|القوائم
+Buttons|Botones|Boutons|Tasten|Botões|الأزرار
+Keys and buttons|Teclas y botones|Touches et boutons|Tasten und Knöpfe|Teclas e botões|المفاتيح والأزرار
+Pick a box, then press the key, mouse button or controller button you want. For a flip you can also push the stick.|Elige una casilla y pulsa la tecla, el botón del ratón o del mando que quieras. Para una voltereta también puedes mover el stick.|Choisis une case, puis appuie sur la touche ou le bouton de ton choix. Pour un salto, tu peux aussi pousser le stick.|Wähl ein Feld und drück dann die Taste, Maustaste oder Controllertaste, die du willst. Für einen Salto kannst du auch den Stick drücken.|Escolha um campo e aperte a tecla, o botão do mouse ou do controle que quiser. Para um mortal, você também pode mover o analógico.|اختر خانة ثم اضغط المفتاح أو زر الفأرة أو زر وحدة التحكم الذي تريده. وللشقلبة يمكنك أيضًا دفع العصا.
+Stick forward is now the front flip, and back is the backflip.|Stick adelante es ahora la voltereta adelante, y atrás, la voltereta atrás.|Stick vers l’avant : salto avant, vers l’arrière : salto arrière.|Stick nach vorn ist jetzt der Vorwärtssalto, nach hinten der Rückwärtssalto.|Analógico para frente agora é o mortal para frente, e para trás, o mortal para trás.|العصا للأمام الآن شقلبة أمامية، وللخلف شقلبة خلفية.
+Stick back is now the front flip, and forward is the backflip.|Stick atrás es ahora la voltereta adelante, y adelante, la voltereta atrás.|Stick vers l’arrière : salto avant, vers l’avant : salto arrière.|Stick nach hinten ist jetzt der Vorwärtssalto, nach vorn der Rückwärtssalto.|Analógico para trás agora é o mortal para frente, e para frente, o mortal para trás.|العصا للخلف الآن شقلبة أمامية، وللأمام شقلبة خلفية.
+The stick always steers. Pick a button to steer with as well.|El stick siempre gira. Elige un botón para girar también con él.|Le stick dirige toujours. Choisis un bouton pour diriger aussi avec.|Der Stick lenkt immer. Wähl einen Knopf, mit dem du auch lenken willst.|O analógico sempre vira. Escolha um botão para virar também com ele.|العصا توجّه دائمًا. اختر زرًا لتوجّه به أيضًا.
+Only flips can go on a stick. Pick a button for this one.|Solo las volteretas pueden ir en un stick. Elige un botón para esto.|Seuls les saltos peuvent aller sur un stick. Choisis un bouton pour ceci.|Nur Saltos gehen auf einen Stick. Wähl hierfür einen Knopf.|Só os mortais podem ir em um analógico. Escolha um botão para isto.|الشقلبات فقط يمكن وضعها على العصا. اختر زرًا لهذا.
+Flips go on the stick you steer with.|Las volteretas van en el stick con el que giras.|Les saltos vont sur le stick avec lequel tu diriges.|Saltos liegen auf dem Stick, mit dem du lenkst.|Os mortais ficam no analógico com que você vira.|الشقلبات على العصا التي توجّه بها.
+Key|Tecla|Touche|Taste|Tecla|مفتاح
+Second key|Segunda tecla|2e touche|Zweite Taste|Segunda tecla|مفتاح ثانٍ
+Controller|Mando|Manette|Controller|Controle|وحدة التحكم
+Reset controls|Restablecer controles|Réinitialiser les commandes|Steuerung zurücksetzen|Redefinir controles|إعادة ضبط التحكم
+Jump and a flip can share a button: press it once to jump, then again in the air and hold it to flip.|Saltar y una voltereta pueden compartir botón: púlsalo una vez para saltar y otra vez en el aire, manteniéndolo, para dar la voltereta.|Le saut et un salto peuvent partager un bouton : appuie une fois pour sauter, puis encore en l’air en maintenant pour le salto.|Springen und ein Salto dürfen dieselbe Taste haben: einmal drücken zum Springen, in der Luft nochmal drücken und halten für den Salto.|Pular e um mortal podem usar o mesmo botão: aperte uma vez para pular e de novo no ar, segurando, para o mortal.|يمكن أن يتشارك القفز والشقلبة زرًا واحدًا: اضغط مرة للقفز، ثم مجددًا في الهواء مع الاستمرار للشقلبة.
+Chase stays behind you. Free is turned by you.|Persecución se queda detrás de ti. Libre la giras tú.|Poursuite reste derrière toi. Libre, c’est toi qui la tournes.|Verfolger bleibt hinter dir. Frei drehst du selbst.|Perseguição fica atrás de você. Livre é você quem gira.|المطاردة تبقى خلفك. والحرة تديرها بنفسك.
+Chase|Persecución|Poursuite|Verfolger|Perseguição|مطاردة
+Free look|Libre|Libre|Frei|Livre|حرة
+Distance|Distancia|Distance|Abstand|Distância|المسافة
+The mouse wheel does this too while you ride|También con la rueda del ratón al conducir|La molette le fait aussi en roulant|Das geht beim Fahren auch mit dem Mausrad|A roda do mouse também faz isso ao pilotar|عجلة الفأرة تفعل ذلك أيضًا أثناء القيادة
+{n} of {n}|{n} de {n}|{n} sur {n}|{n} von {n}|{n} de {n}|{n} من {n}
+Mouse look speed|Velocidad de cámara (ratón)|Vitesse du regard (souris)|Blicktempo mit der Maus|Velocidade da câmera (mouse)|سرعة النظر بالفأرة
+Stick look speed|Velocidad de cámara (stick)|Vitesse du regard (stick)|Blicktempo mit dem Stick|Velocidade da câmera (analógico)|سرعة النظر بالعصا
+Invert up and down|Invertir arriba y abajo|Inverser haut et bas|Oben und unten vertauschen|Inverter cima e baixo|عكس الأعلى والأسفل
+Deadzone|Zona muerta|Zone morte|Totzone|Zona morta|المنطقة الميتة
+Make it bigger if the bike steers on its own|Auméntala si la moto gira sola|Agrandis-la si la moto tourne toute seule|Mach sie größer, wenn das Bike von selbst lenkt|Aumente se a moto virar sozinha|كبّرها إذا كانت الدراجة تنعطف وحدها
+Let go of both sticks: the dots should stay inside the dark squares.|Suelta ambos sticks: los puntos deben quedarse dentro de los cuadros oscuros.|Lâche les deux sticks : les points doivent rester dans les carrés sombres.|Lass beide Sticks los: Die Punkte sollten in den dunklen Feldern bleiben.|Solte os dois analógicos: os pontos devem ficar dentro dos quadrados escuros.|اترك العصوين: يجب أن تبقى النقطتان داخل المربعين الداكنين.
+Connect a controller to see its sticks here.|Conecta un mando para ver aquí sus sticks.|Branche une manette pour voir ses sticks ici.|Verbinde einen Controller, um seine Sticks hier zu sehen.|Conecte um controle para ver os analógicos aqui.|وصّل وحدة تحكم لترى عصويها هنا.
+Steering|Dirección|Direction|Lenkung|Direção|التوجيه
+How much a small push of the stick turns|Cuánto gira un pequeño toque del stick|Combien tourne une petite poussée du stick|Wie stark ein kleiner Druck auf den Stick lenkt|Quanto vira um toque leve no analógico|مقدار الانعطاف عند دفع العصا قليلًا
+Gentle|Suave|Douce|Sanft|Suave|ناعم
+Normal|Normal|Normale|Normal|Normal|عادي
+Direct|Directa|Directe|Direkt|Direta|مباشر
+Front flip with the stick|Voltereta adelante con el stick|Salto avant avec le stick|Vorwärtssalto mit dem Stick|Mortal para frente com o analógico|الشقلبة الأمامية بالعصا
+The other way is a backflip|Hacia el otro lado es atrás|Dans l’autre sens : salto arrière|Andersherum ist es ein Rückwärtssalto|Para o outro lado é para trás|والاتجاه الآخر شقلبة خلفية
+Pull|Tirar|Tirer|Ziehen|Puxar|سحب
+Push|Empujar|Pousser|Drücken|Empurrar|دفع
+Swap the sticks|Intercambiar los sticks|Échanger les sticks|Sticks tauschen|Trocar os analógicos|تبديل العصوين
+Vibration|Vibración|Vibration|Vibration|Vibração|الاهتزاز
+Vibration strength|Fuerza de la vibración|Force de la vibration|Stärke der Vibration|Força da vibração|قوة الاهتزاز
+Controls are back to the defaults.|Los controles vuelven a ser los originales.|Les commandes d’origine sont de retour.|Die Steuerung ist wieder wie am Anfang.|Os controles voltaram ao padrão.|عاد التحكم إلى الوضع الأصلي.
+Press…|Pulsa…|Appuie…|Drücken…|Aperte…|اضغط…
+Nothing changed.|No ha cambiado nada.|Rien n’a changé.|Nichts geändert.|Nada mudou.|لم يتغير شيء.
+Connect a controller and press any button on it first.|Conecta antes un mando y pulsa cualquier botón.|Branche d’abord une manette et appuie sur un bouton.|Verbinde erst einen Controller und drück eine Taste darauf.|Conecte um controle e aperte qualquer botão primeiro.|وصّل وحدة تحكم واضغط أي زر فيها أولًا.
+{}: cleared that key.|{}: tecla quitada.|{} : touche retirée.|{}: Taste entfernt.|{}: tecla removida.|{}: أُزيل ذلك المفتاح.
+{}: cleared that button.|{}: botón quitado.|{} : bouton retiré.|{}: Taste entfernt.|{}: botão removido.|{}: أُزيل ذلك الزر.
+{} is set.|{}: guardado.|{} : enregistré.|{} ist eingestellt.|{}: definido.|{}: تم الضبط.
+{} is now {}. It was on “{}”.|{} ahora es {}. Estaba en «{}».|{} est maintenant {}. C’était sur « {} ».|{} ist jetzt {}. Das lag auf „{}“.|{} agora é {}. Estava em “{}”.|{} الآن على {}. كان على «{}».
+{} is now {}.|{} ahora es {}.|{} est maintenant {}.|{} ist jetzt {}.|{} agora é {}.|{} الآن على {}.
+Ctrl, Alt and Cmd trigger browser shortcuts such as closing the tab, so they can’t be used.|Ctrl, Alt y Cmd activan atajos del navegador, como cerrar la pestaña, así que no se pueden usar.|Ctrl, Alt et Cmd déclenchent des raccourcis du navigateur, comme fermer l’onglet : impossible de les utiliser.|Strg, Alt und Cmd lösen Browser-Kürzel aus, etwa Tab schließen, darum gehen sie nicht.|Ctrl, Alt e Cmd ativam atalhos do navegador, como fechar a aba, então não podem ser usados.|تُشغّل Ctrl وAlt وCmd اختصارات المتصفح مثل إغلاق علامة التبويب، لذلك لا يمكن استخدامها.
+The browser keeps that key for itself. Pick another.|El navegador se reserva esa tecla. Elige otra.|Le navigateur garde cette touche pour lui. Choisis-en une autre.|Diese Taste behält der Browser für sich. Nimm eine andere.|O navegador reserva essa tecla. Escolha outra.|يحتفظ المتصفح بهذا المفتاح لنفسه. اختر غيره.
+Previous|Anterior|Précédent|Zurück|Anterior|السابق
+Next|Siguiente|Suivant|Weiter|Próximo|التالي
+
+# Garage, boxes and shop
+{n} of {n} collected|{n} de {n} conseguidos|{n} sur {n} obtenus|{n} von {n} gesammelt|{n} de {n} coletados|جمعت {n} من {n}
+Turn the bike|Girar la moto|Tourner la moto|Bike drehen|Girar a moto|أدِر الدراجة
+New|Nuevo|Nouveau|Neu|Novo|جديد
+You ride this one|Llevas esta|Tu roules avec|Damit fährst du|Você está com esta|أنت تقود هذه
+On your bike|En tu moto|Sur ta moto|An deinem Bike|Na sua moto|على دراجتك
+Common|Común|Commun|Gewöhnlich|Comum|عادي
+Rare|Raro|Rare|Selten|Raro|نادر
+Epic|Épico|Épique|Episch|Épico|ملحمي
+Legendary|Legendario|Légendaire|Legendär|Lendário|أسطوري
+Mythic|Mítico|Mythique|Mythisch|Mítico|خرافي
+Daily box|Caja diaria|Caisse du jour|Tageskiste|Caixa diária|الصندوق اليومي
+Rare box|Caja rara|Caisse rare|Seltene Kiste|Caixa rara|صندوق نادر
+Legendary box|Caja legendaria|Caisse légendaire|Legendäre Kiste|Caixa lendária|صندوق أسطوري
+{}: your chances|{}: tus probabilidades|{} : tes chances|{}: deine Chancen|{}: suas chances|{}: فرصك
+You can get an item you already own. Then you get some Bikles back for it. Bikles come from quests, the top ten on a map of the day, and the shop.|Te puede tocar un objeto que ya tienes. Entonces recibes algunos Bikles a cambio. Los Bikles se consiguen con las misiones, los diez primeros puestos de un mapa del día y la tienda.|Tu peux tomber sur un objet que tu as déjà. Tu reçois alors quelques Bikles en échange. Les Bikles viennent des quêtes, des dix premières places sur une carte du jour et de la boutique.|Du kannst etwas bekommen, das du schon hast. Dafür gibt es dann ein paar Bikles zurück. Bikles gibt es für Aufgaben, für die ersten zehn Plätze auf einer Tageskarte und im Laden.|Você pode ganhar um item que já tem. Nesse caso, recebe alguns Bikles de volta. Os Bikles vêm das missões, dos dez primeiros lugares em um mapa do dia e da loja.|قد تحصل على غرض تملكه بالفعل. عندها تستعيد بعض Bikles مقابله. تأتي Bikles من المهام ومن المراكز العشرة الأولى في خريطة اليوم ومن المتجر.
+{n} more to open this|{n} más para abrirla|{n} de plus pour l’ouvrir|{n} mehr zum Öffnen|{n} a mais para abrir|ينقصك {n} لفتحه
+Open for|Abrir por|Ouvrir pour|Öffnen für|Abrir por|افتح مقابل
+Open yours|Abrir la tuya|Ouvrir la tienne|Deine öffnen|Abrir a sua|افتح صندوقك
+Open for free|Abrir gratis|Ouvrir gratuitement|Gratis öffnen|Abrir grátis|افتح مجانًا
+{n} to open|{n} por abrir|{n} à ouvrir|{n} zum Öffnen|{n} para abrir|{n} للفتح
+You already own this item, so you get|Ya tienes este objeto, así que recibes|Tu possèdes déjà cet objet, tu reçois donc|Du hast diesen Gegenstand schon, darum bekommst du|Você já tem este item, então recebe|لديك هذا الغرض بالفعل، لذلك تحصل على
+Put it on|Ponérselo|Le mettre|Anziehen|Usar|ارتدِه
+Next, {n} left|Siguiente, quedan {n}|Suivante, il en reste {n}|Nächste, noch {n}|Próxima, restam {n}|التالي، بقي {n}
+Again|Otra vez|Encore|Nochmal|De novo|مجددًا
+Starter pack|Pack inicial|Pack de départ|Starterpaket|Pacote inicial|حزمة البداية
+Pocketful|Bolsillo lleno|Poche pleine|Tasche voll|Bolso cheio|ملء الجيب
+Saddlebag|Alforja|Sacoche|Satteltasche|Alforje|حقيبة السرج
+Trailer load|Remolque cargado|Pleine remorque|Anhänger voll|Carreta cheia|حمولة مقطورة
+The whole vault|La cámara entera|Tout le coffre|Der ganze Tresor|O cofre inteiro|الخزنة كاملة
+One time only|Solo una vez|Une seule fois|Nur einmal|Só uma vez|مرة واحدة فقط
+Yours already|Ya es tuyo|Déjà à toi|Schon deins|Já é seu|لديك بالفعل
++ {n} rare box|+ {n} caja rara|+ {n} caisse rare|+ {n} seltene Kiste|+ {n} caixa rara|+ {n} صندوق نادر
++ {n} rare boxes|+ {n} cajas raras|+ {n} caisses rares|+ {n} seltene Kisten|+ {n} caixas raras|+ {n} صناديق نادرة
++ {n} legendary box|+ {n} caja legendaria|+ {n} caisse légendaire|+ {n} legendäre Kiste|+ {n} caixa lendária|+ {n} صندوق أسطوري
++ {n} legendary boxes|+ {n} cajas legendarias|+ {n} caisses légendaires|+ {n} legendäre Kisten|+ {n} caixas lendárias|+ {n} صناديق أسطورية
+See all {n} items|Ver los {n} objetos|Voir les {n} objets|Alle {n} Gegenstände ansehen|Ver todos os {n} itens|عرض كل العناصر ({n})
+What’s inside|Qué hay dentro|Ce qu’il y a dedans|Was drin ist|O que tem dentro|ماذا بداخله
+Chances|Probabilidades|Chances|Chancen|Chances|الاحتمالات
+Click anywhere to spin|Haz clic en cualquier sitio para girar|Clique n’importe où pour lancer|Klick irgendwohin zum Drehen|Clique em qualquer lugar para girar|انقر في أي مكان للتدوير
+Tap anywhere to spin|Toca en cualquier sitio para girar|Touche n’importe où pour lancer|Tippe irgendwohin zum Drehen|Toque em qualquer lugar para girar|المس أي مكان للتدوير
+Press any button to spin|Pulsa cualquier botón para girar|Appuie sur un bouton pour lancer|Drück einen Knopf zum Drehen|Aperte qualquer botão para girar|اضغط أي زر للتدوير
+Yours|Tuyo|À toi|Deins|Seu|لك
+{n} more to buy this|{n} más para comprarlo|{n} de plus pour l’acheter|{n} mehr zum Kaufen|{n} a mais para comprar|ينقصك {n} لشرائه
+Continue your purchase|Continúa tu compra|Continue ton achat|Kauf fortsetzen|Continue sua compra|أكمل عملية الشراء
+Continue for ${n}|Continuar por ${n}|Continuer pour ${n}|Weiter für ${n}|Continuar por ${n}|أكمل مقابل ${n}
+You pay on a secure page by Stripe. Everything in the shop is for looks, nothing makes you faster.|Pagas en una página segura de Stripe. Todo en la tienda es estético, nada te hace más rápido.|Tu paies sur une page sécurisée de Stripe. Tout dans la boutique est pour le style, rien ne te rend plus rapide.|Du bezahlst auf einer sicheren Seite von Stripe. Alles im Laden ist nur fürs Aussehen, nichts macht dich schneller.|Você paga em uma página segura da Stripe. Tudo na loja é só visual, nada deixa você mais rápido.|تدفع في صفحة آمنة من Stripe. كل ما في المتجر للمظهر فقط، ولا شيء يجعلك أسرع.
+Test mode, no real money moves.|Modo de prueba, sin dinero real.|Mode test, sans argent réel.|Testmodus, es fließt kein echtes Geld.|Modo de teste, sem dinheiro real.|وضع الاختبار، بدون مال حقيقي.
+Finish paying in the tab that has just opened. Your Bikles arrive here by themselves.|Termina de pagar en la pestaña que se acaba de abrir. Tus Bikles llegarán aquí solos.|Termine le paiement dans l’onglet qui vient de s’ouvrir. Tes Bikles arriveront ici tout seuls.|Bezahl in dem Tab, der gerade aufgegangen ist. Deine Bikles kommen hier von selbst an.|Termine de pagar na aba que acabou de abrir. Seus Bikles chegam aqui sozinhos.|أكمل الدفع في علامة التبويب التي فُتحت للتو. ستصل Bikles إلى هنا تلقائيًا.
+Your browser kept the payment page shut. Allow new tabs for this game, then press Continue.|Tu navegador no abrió la página de pago. Permite pestañas nuevas para este juego y pulsa Continuar.|Ton navigateur a bloqué la page de paiement. Autorise les nouveaux onglets pour ce jeu, puis appuie sur Continuer.|Dein Browser hat die Bezahlseite nicht geöffnet. Erlaube neue Tabs für dieses Spiel und drück dann auf Weiter.|Seu navegador bloqueou a página de pagamento. Permita novas abas para este jogo e aperte Continuar.|منع متصفحك صفحة الدفع. اسمح بفتح علامات تبويب جديدة لهذه اللعبة ثم اضغط أكمل.
+The shop can’t be reached. No money was taken.|No se puede conectar con la tienda. No se ha cobrado nada.|La boutique est injoignable. Rien n’a été débité.|Der Laden ist nicht erreichbar. Es wurde kein Geld abgebucht.|Não foi possível acessar a loja. Nada foi cobrado.|تعذّر الوصول إلى المتجر. لم يُخصم أي مبلغ.
+The starter pack can only be bought once.|El pack inicial solo se puede comprar una vez.|Le pack de départ ne s’achète qu’une fois.|Das Starterpaket gibt es nur einmal.|O pacote inicial só pode ser comprado uma vez.|يمكن شراء حزمة البداية مرة واحدة فقط.
+Buying isn’t open yet. No money was taken.|Las compras aún no están abiertas. No se ha cobrado nada.|Les achats ne sont pas encore ouverts. Rien n’a été débité.|Kaufen geht noch nicht. Es wurde kein Geld abgebucht.|As compras ainda não abriram. Nada foi cobrado.|الشراء غير متاح بعد. لم يُخصم أي مبلغ.
+Nothing was bought.|No se ha comprado nada.|Rien n’a été acheté.|Es wurde nichts gekauft.|Nada foi comprado.|لم يتم شراء شيء.
+Thank you!|¡Gracias!|Merci !|Danke!|Obrigado!|شكرًا لك!
+{} {n} Bikles and {n} rare box is yours. Open it under Boxes.|{} {n} Bikles y {n} caja rara son tuyos. Ábrela en Cajas.|{} {n} Bikles et {n} caisse rare sont à toi. Ouvre-la dans Caisses.|{} {n} Bikles und {n} seltene Kiste gehören dir. Öffne sie unter Kisten.|{} {n} Bikles e {n} caixa rara são seus. Abra em Caixas.|{} أصبح لديك {n} Bikles و{n} صندوق نادر. افتحه في الصناديق.
+{} {n} Bikles and {n} rare boxes are yours. Open them under Boxes.|{} {n} Bikles y {n} cajas raras son tuyos. Ábrelas en Cajas.|{} {n} Bikles et {n} caisses rares sont à toi. Ouvre-les dans Caisses.|{} {n} Bikles und {n} seltene Kisten gehören dir. Öffne sie unter Kisten.|{} {n} Bikles e {n} caixas raras são seus. Abra em Caixas.|{} أصبح لديك {n} Bikles و{n} صناديق نادرة. افتحها في الصناديق.
+{} {n} Bikles and {n} legendary box is yours. Open it under Boxes.|{} {n} Bikles y {n} caja legendaria son tuyos. Ábrela en Cajas.|{} {n} Bikles et {n} caisse légendaire sont à toi. Ouvre-la dans Caisses.|{} {n} Bikles und {n} legendäre Kiste gehören dir. Öffne sie unter Kisten.|{} {n} Bikles e {n} caixa lendária são seus. Abra em Caixas.|{} أصبح لديك {n} Bikles و{n} صندوق أسطوري. افتحه في الصناديق.
+{} {n} Bikles and {n} legendary boxes are yours. Open them under Boxes.|{} {n} Bikles y {n} cajas legendarias son tuyos. Ábrelas en Cajas.|{} {n} Bikles et {n} caisses légendaires sont à toi. Ouvre-les dans Caisses.|{} {n} Bikles und {n} legendäre Kisten gehören dir. Öffne sie unter Kisten.|{} {n} Bikles e {n} caixas lendárias são seus. Abra em Caixas.|{} أصبح لديك {n} Bikles و{n} صناديق أسطورية. افتحها في الصناديق.
+
+# What there is to wear
+Bike|Moto|Moto|Bike|Moto|الدراجة
+Paint|Pintura|Peinture|Lack|Pintura|الطلاء
+Wheels|Ruedas|Roues|Räder|Rodas|العجلات
+Suit|Traje|Tenue|Anzug|Traje|البدلة
+Helmet|Casco|Casque|Helm|Capacete|الخوذة
+Hat|Gorro|Chapeau|Hut|Chapéu|القبعة
+Trail|Estela|Trace|Spur|Rastro|الأثر
+Dirt bike|Moto de cross|Motocross|Crossbike|Moto de trilha|دراجة ترابية
+Pizza scooter|Moto de pizzero|Scooter à pizza|Pizzaroller|Scooter de pizza|سكوتر البيتزا
+Pushbike|Bicicleta|Vélo|Fahrrad|Bicicleta|دراجة هوائية
+Café racer|Café racer|Café racer|Café Racer|Café racer|كافيه ريسر
+Chopper|Chopper|Chopper|Chopper|Chopper|تشوبر
+Superbike|Superbike|Superbike|Superbike|Superbike|دراجة خارقة
+Moon buggy|Todoterreno lunar|Buggy lunaire|Mondbuggy|Buggy lunar|عربة القمر
+Voltage|Voltaje|Voltage|Hochspannung|Voltagem|فولتية
+Steam engine|Locomotora de vapor|Machine à vapeur|Dampfmaschine|Máquina a vapor|محرك بخاري
+Dragon|Dragón|Dragon|Drache|Dragão|تنين
+Sunburst|Destello solar|Éclat de soleil|Sonnenstrahl|Raio de sol|وهج الشمس
+Cherry|Cereza|Cerise|Kirsche|Cereja|كرز
+Tangerine|Mandarina|Mandarine|Mandarine|Tangerina|يوسفي
+Bubblegum|Chicle|Chewing-gum|Kaugummi|Chiclete|علكة
+Grape|Uva|Raisin|Traube|Uva|عنب
+Ocean|Océano|Océan|Ozean|Oceano|محيط
+Lagoon|Laguna|Lagon|Lagune|Lagoa|بحيرة شاطئية
+Fern|Helecho|Fougère|Farn|Samambaia|سرخس
+Cream|Crema|Crème|Creme|Creme|كريمي
+Midnight|Medianoche|Minuit|Mitternacht|Meia-noite|منتصف الليل
+Racing stripes|Rayas de carreras|Bandes de course|Rennstreifen|Listras de corrida|خطوط السباق
+Checkered flag|Bandera a cuadros|Drapeau à damier|Zielflagge|Bandeira quadriculada|علم السباق
+Polka dot|Lunares|À pois|Tupfen|Bolinhas|منقّط
+Sundown|Atardecer|Crépuscule|Abendrot|Pôr do sol|غروب
+Mint half|Mitad menta|Moitié menthe|Halb Minze|Metade menta|نصف نعناعي
+Tiger|Tigre|Tigre|Tiger|Tigre|نمر
+Forest camo|Camuflaje de bosque|Camouflage forêt|Waldtarnung|Camuflagem de floresta|تمويه الغابة
+Paint fight|Guerra de pintura|Bataille de peinture|Farbschlacht|Guerra de tinta|معركة ألوان
+Zebra|Cebra|Zèbre|Zebra|Zebra|حمار وحشي
+Solid gold|Oro macizo|Or massif|Massives Gold|Ouro maciço|ذهب خالص
+Chrome|Cromo|Chrome|Chrom|Cromado|كروم
+Wildfire|Incendio|Feu de forêt|Lauffeuer|Incêndio|حريق هائل
+Magma|Magma|Magma|Magma|Magma|صهارة
+Stardust|Polvo de estrellas|Poussière d’étoiles|Sternenstaub|Poeira estelar|غبار النجوم
+Prism|Prisma|Prisme|Prisma|Prisma|منشور
+Orange rims|Llantas naranjas|Jantes orange|Orange Felgen|Aros laranja|جنوط برتقالية
+White rims|Llantas blancas|Jantes blanches|Weiße Felgen|Aros brancos|جنوط بيضاء
+Cherry rims|Llantas cereza|Jantes cerise|Kirschrote Felgen|Aros cereja|جنوط كرزية
+Sky rims|Llantas celestes|Jantes ciel|Himmelblaue Felgen|Aros celestes|جنوط سماوية
+Lime rims|Llantas lima|Jantes citron vert|Limettengrüne Felgen|Aros limão|جنوط ليمونية
+Blackout|Todo negro|Tout noir|Ganz schwarz|Tudo preto|أسود بالكامل
+Cream tyres|Neumáticos crema|Pneus crème|Cremefarbene Reifen|Pneus creme|إطارات كريمية
+Rose tyres|Neumáticos rosas|Pneus roses|Rosa Reifen|Pneus rosa|إطارات وردية
+Blue tyres|Neumáticos azules|Pneus bleus|Blaue Reifen|Pneus azuis|إطارات زرقاء
+Checker spin|Giro a cuadros|Tour en damier|Karowirbel|Giro xadrez|دوّامة مربعات
+Candy twist|Espiral de caramelo|Torsade de bonbon|Zuckerwirbel|Espiral de doce|دوّامة الحلوى
+Gold wheels|Ruedas de oro|Roues en or|Goldräder|Rodas de ouro|عجلات ذهبية
+Neon grid|Rejilla de neón|Grille néon|Neongitter|Grade neon|شبكة نيون
+Magma wheels|Ruedas de magma|Roues de magma|Magmaräder|Rodas de magma|عجلات الصهارة
+Prism wheels|Ruedas prisma|Roues prisme|Prismaräder|Rodas prisma|عجلات المنشور
+Slate|Pizarra|Ardoise|Schiefer|Ardósia|أردواز
+Go faster|Más deprisa|Plus vite|Schneller|Mais rápido|أسرع
+Spotted|Con manchas|Tachetée|Gefleckt|Manchado|مرقّط
+Picnic|Pícnic|Pique-nique|Picknick|Piquenique|نزهة
+Dawn|Amanecer|Aube|Morgenrot|Amanhecer|فجر
+Desert camo|Camuflaje de desierto|Camouflage désert|Wüstentarnung|Camuflagem de deserto|تمويه الصحراء
+Tiger onesie|Pijama de tigre|Combinaison tigre|Tigerstrampler|Macacão de tigre|زي النمر
+Gold suit|Traje de oro|Tenue en or|Goldanzug|Traje de ouro|بدلة ذهبية
+Blaze|Llamarada|Brasier|Lohe|Labareda|لهب
+Sunny|Soleado|Ensoleillé|Sonnig|Ensolarado|مشمس
+Sky|Cielo|Ciel|Himmel|Céu|سماء
+Night|Noche|Nuit|Nacht|Noite|ليل
+Half and half|Mitad y mitad|Moitié-moitié|Halb und halb|Meio a meio|نصف ونصف
+Ladybird|Mariquita|Coccinelle|Marienkäfer|Joaninha|دعسوقة
+Gold|Oro|Or|Gold|Ouro|ذهب
+No hat|Sin gorro|Sans chapeau|Kein Hut|Sem chapéu|بلا قبعة
+Traffic cone|Cono de tráfico|Cône de chantier|Verkehrskegel|Cone de trânsito|قمع مرور
+Bobble hat|Gorro de pompón|Bonnet à pompon|Bommelmütze|Gorro de pompom|قبعة بكرة صوف
+Straw hat|Sombrero de paja|Chapeau de paille|Strohhut|Chapéu de palha|قبعة قش
+Party hat|Gorro de fiesta|Chapeau de fête|Partyhut|Chapéu de festa|قبعة حفلة
+Chef’s hat|Gorro de chef|Toque|Kochmütze|Chapéu de chef|قبعة طاهٍ
+Mohawk|Cresta|Crête|Irokese|Moicano|موهوك
+Propeller cap|Gorra con hélice|Casquette à hélice|Propellermütze|Boné de hélice|قبعة بمروحة
+Viking horns|Cuernos vikingos|Cornes de viking|Wikingerhörner|Chifres vikings|قرون الفايكنغ
+Shark fin|Aleta de tiburón|Aileron de requin|Haifischflosse|Barbatana de tubarão|زعنفة قرش
+Top hat|Chistera|Haut-de-forme|Zylinder|Cartola|قبعة رسمية
+Bunny ears|Orejas de conejo|Oreilles de lapin|Hasenohren|Orelhas de coelho|أذنا أرنب
+Crown|Corona|Couronne|Krone|Coroa|تاج
+Unicorn|Unicornio|Licorne|Einhorn|Unicórnio|وحيد القرن
+Wizard hat|Sombrero de mago|Chapeau de magicien|Zauberhut|Chapéu de mago|قبعة ساحر
+Halo|Halo|Auréole|Heiligenschein|Auréola|هالة
+Prism crown|Corona prisma|Couronne prisme|Prismakrone|Coroa prisma|تاج المنشور
+Hot head|Cabeza caliente|Tête brûlée|Hitzkopf|Cabeça quente|رأس ملتهب
+Tyre marks|Marcas de neumático|Traces de pneu|Reifenspuren|Marcas de pneu|آثار الإطارات
+Chalk|Tiza|Craie|Kreide|Giz|طباشير
+Brick|Ladrillo|Brique|Ziegel|Tijolo|طوب
+Sky ribbon|Cinta celeste|Ruban ciel|Himmelblaues Band|Fita celeste|شريط سماوي
+Pink ribbon|Cinta rosa|Ruban rose|Rosa Band|Fita rosa|شريط وردي
+Road works|Obras|Travaux|Baustelle|Obras na pista|أعمال طرق
+Candy cane|Bastón de caramelo|Sucre d’orge|Zuckerstange|Bengala doce|عصا الحلوى
+Toxic|Tóxico|Toxique|Giftig|Tóxico|سام
+Gold dust|Polvo de oro|Poussière d’or|Goldstaub|Pó de ouro|غبار الذهب
+Embers|Brasas|Braises|Glut|Brasas|جمر
+Rainbow|Arcoíris|Arc-en-ciel|Regenbogen|Arco-íris|قوس قزح
+Aurora|Aurora|Aurore|Polarlicht|Aurora|شفق
+Flame|Llama|Flamme|Flamme|Chama|شعلة
+Blue flame|Llama azul|Flamme bleue|Blaue Flamme|Chama azul|شعلة زرقاء
+Green flame|Llama verde|Flamme verte|Grüne Flamme|Chama verde|شعلة خضراء
+Pink flame|Llama rosa|Flamme rose|Rosa Flamme|Chama rosa|شعلة وردية
+Violet flame|Llama violeta|Flamme violette|Violette Flamme|Chama violeta|شعلة بنفسجية
+Bubbles|Burbujas|Bulles|Blasen|Bolhas|فقاعات
+Snowfall|Nevada|Neige|Schneefall|Nevasca|تساقط الثلج
+Confetti|Confeti|Confettis|Konfetti|Confete|قصاصات ملونة
+Gold rush|Fiebre del oro|Ruée vers l’or|Goldrausch|Corrida do ouro|حمى الذهب
+Rainbow jet|Chorro arcoíris|Jet arc-en-ciel|Regenbogenstrahl|Jato arco-íris|نفث قوس قزح
+Cherry storm|Tormenta de cerezos|Tempête de cerisiers|Kirschblütensturm|Tempestade de cerejeira|عاصفة الكرز
+
+# The shop and the garage
+New items in|Objetos nuevos en|Nouveaux objets dans|Neue Sachen in|Novos itens em|عناصر جديدة خلال
+Everything here is new today. Have a look around!|Hoy todo aquí es nuevo. ¡Echa un vistazo!|Tout est nouveau aujourd’hui. Jette un œil !|Heute ist alles neu hier. Schau dich um!|Tudo aqui é novo hoje. Dê uma olhada!|كل شيء هنا جديد اليوم. ألقِ نظرة!
+Simple. Solid. Does the job.|Simple. Sólido. Cumple.|Simple. Solide. Efficace.|Einfach. Solide. Passt.|Simples. Firme. Resolve.|بسيط. متين. يؤدي الغرض.
+Good eye. Not many of those around.|Buen ojo. No hay muchos así.|Bon œil. On n’en voit pas souvent.|Gutes Auge. Davon gibt es nicht viele.|Bom olho. Não há muitos desses.|عين خبيرة. لا يوجد منه الكثير.
+Now that turns heads.|Con eso te miran todos.|Avec ça, tout le monde se retourne.|Damit drehen sich alle um.|Com isso todo mundo olha.|هذا يلفت الأنظار.
+Careful, that one is a legend.|Cuidado, eso es una leyenda.|Attention, c’est une légende.|Vorsicht, das ist eine Legende.|Cuidado, isso é uma lenda.|انتبه، هذا أسطورة.
+I almost kept this for myself.|Casi me lo quedo yo.|J’ai failli le garder pour moi.|Das hätte ich fast selbst behalten.|Quase fiquei com ele para mim.|كدت أحتفظ به لنفسي.
+Looks great on you already.|Ya te queda genial.|Ça te va déjà très bien.|Steht dir schon richtig gut.|Já fica ótimo em você.|يبدو رائعًا عليك بالفعل.
+I don’t know what is in there either.|Yo tampoco sé qué hay dentro.|Moi non plus, je ne sais pas ce qu’il y a dedans.|Ich weiß auch nicht, was da drin ist.|Eu também não sei o que tem aí.|أنا أيضًا لا أعرف ما بداخله.
+Running low on Bikles? This way.|¿Te quedan pocos Bikles? Por aquí.|Plus beaucoup de Bikles ? Par ici.|Kaum noch Bikles? Hier entlang.|Poucos Bikles? Por aqui.|Bikles على وشك النفاد؟ من هنا.
+Buy|Comprar|Acheter|Kaufen|Comprar|شراء
+Find it in a box|Búscalo en una caja|À trouver en caisse|In einer Kiste finden|Encontre em uma caixa|ابحث عنه في صندوق
+In the shop today|Hoy en la tienda|En boutique aujourd’hui|Heute im Laden|Hoje na loja|في المتجر اليوم
+Go left|Ir a la izquierda|Aller à gauche|Nach links|Ir para a esquerda|اذهب يسارًا
+Go right|Ir a la derecha|Aller à droite|Nach rechts|Ir para a direita|اذهب يمينًا
+
+# Loading a map
+Drawing the map…|Dibujando el mapa…|La carte se dessine…|Karte wird gezeichnet…|Desenhando o mapa…|جارٍ رسم الخريطة…
+Map of day {n}|Mapa del día {n}|Carte du jour {n}|Karte von Tag {n}|Mapa do dia {n}|خريطة اليوم {n}
+Flips fill your boost. Land them on your wheels.|Las volteretas llenan tu turbo. Aterriza sobre las ruedas.|Les saltos remplissent ton boost. Atterris sur tes roues.|Flips füllen deinen Boost. Lande sie auf den Rädern.|Os mortais enchem o seu turbo. Caia sobre as rodas.|الشقلبات تملأ التعزيز. اهبط على عجلاتك.
+Hold drift in a tight bend and steer through it.|Mantén el derrape en una curva cerrada y gira.|Maintiens le dérapage dans un virage serré et tourne.|Halte in engen Kurven Drift und lenke hindurch.|Segure a derrapagem em uma curva fechada e vire.|اضغط الانجراف في المنعطف الضيق ووجّه الدراجة خلاله.
+The road is never the fastest way.|La carretera nunca es el camino más rápido.|La route n’est jamais le chemin le plus rapide.|Die Straße ist nie der schnellste Weg.|A estrada nunca é o caminho mais rápido.|الطريق ليس أسرع مسار أبدًا.
+Ghosts show you where others save time.|Los fantasmas te enseñan dónde otros ganan tiempo.|Les fantômes te montrent où les autres gagnent du temps.|Geister zeigen dir, wo andere Zeit sparen.|Os fantasmas mostram onde os outros ganham tempo.|الأشباح تريك أين يوفّر الآخرون الوقت.
+Water ends your run. Boost before a long jump.|El agua acaba tu carrera. Usa el turbo antes de un salto largo.|L’eau met fin à ta course. Boost avant un long saut.|Wasser beendet deine Fahrt. Boost vor einem weiten Sprung.|A água acaba com a sua corrida. Use o turbo antes de um salto longo.|الماء ينهي جولتك. استخدم التعزيز قبل القفزة الطويلة.
+A new map of the day comes every night.|Cada noche llega un nuevo mapa del día.|Une nouvelle carte du jour arrive chaque nuit.|Jede Nacht kommt eine neue Tageskarte.|Toda noite chega um novo mapa do dia.|تأتي خريطة يوم جديدة كل ليلة.

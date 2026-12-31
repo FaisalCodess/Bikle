@@ -16,6 +16,8 @@ export class Sound {
   private engineVolume = 0.7;
   private musicVolume = 0.7;
   private effects = 1;
+  private buttons = 1;
+  private windVolume = 1;
   private music: Music | null = null;
   private mood: Mood = 'menu';
   engine: Engine | null = null;
@@ -51,9 +53,9 @@ export class Sound {
     this.bank.finish = make(1.4, (t) => bell(t, 523, 0) + bell(t, 659, 0.12) + bell(t, 784, 0.24) + bell(t, 1047, 0.36) * 1.3);
 
     // A box shaking on the ground, then what was inside it.
-    this.bank.rattle = make(1.05, (t, n) => {
+    this.bank.rattle = make(0.5, (t, n) => {
       const beat = (t * 10.8) % 1;
-      const k = (0.25 + t * 0.75) * Math.exp(-beat * 9);
+      const k = (0.35 + t * 1.3) * Math.exp(-beat * 9);
       return (Math.sin(beat * 92) * 0.5 + n() * 1.5) * k * 0.8;
     });
     this.bank.reveal = make(2.2, (t, n) => [0, 4, 7, 11, 14].reduce((s, m, i) => s + bell(t * 0.75, 440 * 2 ** (m / 12), i * 0.05), 0) * 0.8 + n() * Math.exp(-14 * t) * 0.9);
@@ -89,41 +91,48 @@ export class Sound {
   lift(on: boolean): void {
     this.music?.lift(on);
   }
-  /** Silence everything while the page is out of sight. */
-  sleep(on: boolean): void {
-    void (on ? this.ctx?.suspend() : this.ctx?.resume());
+  /** Silence everything while the page is out of sight, or everything but the music. */
+  sleep(on: boolean, music: boolean): void {
+    if (on) {
+      this.engine?.update(1, 0, 0, false, false, 0, false);
+      this.wind(0);
+    }
+    if (on && music) this.music?.ahead();
+    else void (on ? this.ctx?.suspend() : this.ctx?.resume());
   }
 
-  setVolume(v: number, engine: number, music: number, effects: number): void {
-    this.effects = effects;
-    this.volume = v;
-    this.engineVolume = engine;
-    this.musicVolume = music;
-    this.music?.setVolume(music);
-    if (this.engine) this.engine.volume = engine;
-    if (this.ctx) this.master.gain.value = v;
+  mix(m: { volume: number; engine: number; music: number; effects: number; buttons: number; wind: number }): void {
+    this.effects = m.effects;
+    this.buttons = m.buttons;
+    this.windVolume = m.wind;
+    this.volume = m.volume;
+    this.engineVolume = m.engine;
+    this.musicVolume = m.music;
+    this.music?.setVolume(m.music);
+    if (this.engine) this.engine.volume = m.engine;
+    if (this.ctx) this.master.gain.value = m.volume;
   }
 
-  play(name: Name, gain: number, rate = 1): void {
-    if (!this.ctx || this.volume === 0 || this.effects === 0) return;
+  play(name: Name, gain: number, rate = 1, share = this.effects): void {
+    if (!this.ctx || this.volume === 0 || share === 0) return;
     const src = this.ctx.createBufferSource();
     src.buffer = this.bank[name];
     src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
     const g = this.ctx.createGain();
-    g.gain.value = gain * this.effects;
+    g.gain.value = gain * share;
     src.connect(g).connect(this.master);
     src.start();
   }
 
   /** A sound of the menu, at the loudness it was made for. */
   ui(name: UiName, rate = 1): void {
-    this.play(name, UI[name].loud, rate);
+    this.play(name, UI[name].loud, rate, this.buttons);
   }
 
   wind(speed: number): void {
     if (!this.ctx) return;
     const k = clamp(speed / 45, 0, 1);
-    this.windGain.gain.setTargetAtTime(k * k * 0.5, this.ctx.currentTime, 0.15);
+    this.windGain.gain.setTargetAtTime(k * k * 0.5 * this.windVolume, this.ctx.currentTime, 0.15);
     this.windFilter.frequency.setTargetAtTime(250 + k * 650, this.ctx.currentTime, 0.15);
   }
 }

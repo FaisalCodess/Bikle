@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { edges } from './hologram';
 import { Mesher } from './mesher';
-import { keepSharp } from './post';
+import { wind } from './plants';
+import { keepSharp, solid } from './post';
 
 /** One hat: a solid part, a part that glows, and a part that spins or flickers. All stand on (0, 0, 0), the crown of the helmet. */
 interface Parts { solid: Mesher; glow: Mesher; live: Mesher }
@@ -135,11 +137,58 @@ const HATS: Record<string, (p: Parts) => void> = {
     for (const [x, y, r, h, z = 0] of tongues) live.paint('#ff5a1c', 0.12).cyl(x, y + h * 0.28, z, r, 0, h * 0.72, 7, false, x * 9).cyl(x, y, z, r * 0.7, r, h * 0.28, 7, false, x * 9);
     for (const [x, y, r, h, z = 0] of tongues) live.paint('#ffd23f', 0.05).cyl(x * 1.35, y, z * 1.35 + (z ? 0 : 0.035), r * 0.85, 0, h * 0.62, 6, false, 1);
   },
+  // Crystals growing out of a band, the tallest in front, with loose ones going round above them
+  prism: ({ solid: m, live }) => {
+    m.paint('#ffffff', 0).cyl(0, -0.035, 0, 0.15, 0.158, 0.05, 12, false);
+    const shard = (to: Mesher, x: number, y: number, z: number, r: number, h: number, lean: number, away: number): void => {
+      // Six sides, wider half way up, a sharp point at the top
+      const at = (a: number, w: number, up: number): number[] => {
+        const [px, pz] = [Math.sin(a) * w, Math.cos(a) * w];
+        const out = up * lean;
+        return [x + px + Math.sin(away) * out, y + up, z + pz + Math.cos(away) * out];
+      };
+      for (let i = 0; i < 6; i++) {
+        const [a, b] = [(i / 6) * TAU, ((i + 1) / 6) * TAU];
+        to.quad(at(a, r * 0.72, 0), at(b, r * 0.72, 0), at(b, r, h * 0.62), at(a, r, h * 0.62));
+        const [p, q, t, s] = [at(a, r, h * 0.62), at(b, r, h * 0.62), at(0, 0, h), at(0, 0, 0)];
+        to.tri(p[0], p[1], p[2], q[0], q[1], q[2], t[0], t[1], t[2]);
+        const [u, v] = [at(b, r * 0.72, 0), at(a, r * 0.72, 0)];
+        to.tri(u[0], u[1], u[2], v[0], v[1], v[2], s[0], s[1] - r * 0.4, s[2]);
+      }
+    };
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU;
+      const front = Math.cos(a) * 0.5 + 0.5;
+      shard(m, Math.sin(a) * 0.137, -0.01, Math.cos(a) * 0.137, i % 2 ? 0.026 : 0.034, (i % 2 ? 0.1 : 0.15) + front * front * 0.13, 0.22, a);
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU + 0.3;
+      shard(live, Math.sin(a) * 0.21, 0.24 + (i % 2) * 0.05, Math.cos(a) * 0.21, 0.02, 0.085, 0, a);
+    }
+  },
 };
 export const HAT_SHAPES = Object.keys(HATS);
 
 const lit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const bright = new THREE.MeshBasicMaterial({ vertexColors: true });
+/** The same rainbow glass as the prism paint. */
+const crystal = new THREE.MeshLambertMaterial({ flatShading: true });
+crystal.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, { uSolid: solid, uTime: wind });
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uSolid, uTime;\nvarying vec3 vAt;')
+    .replace('#include <color_fragment>', `
+      vec3 n = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+      float h = abs(dot(n, normalize(vViewPosition))) * 0.9 + vAt.z * 1.1 + vAt.y * 1.6 + uTime * 0.12;
+      vec3 k = 0.55 + 0.45 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)));
+      // Bright at the points
+      float tip = smoothstep(0.08, 0.3, vAt.y);
+      totalEmissiveRadiance += k * (0.24 + tip * 0.3) + tip * 0.08;
+      diffuseColor.rgb = mix(k, vec3(0.81, 0.78, 1.0), 0.18);`)
+    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = uSolid;');
+};
+crystal.customProgramCacheKey = () => 'crystal';
 keepSharp(lit);
 keepSharp(bright);
 
@@ -149,8 +198,11 @@ export class Hat {
   private live: THREE.Mesh | null = null;
   private shape = '';
 
-  /** `rest` is where the head bone sits before anybody moves. */
-  constructor(head: THREE.Object3D, rest: readonly number[]) {
+  /** How far it stands up from the helmet, in metres. */
+  top = 0;
+
+  /** `rest` is where the head bone sits before anybody moves. `as` turns the materials into those of a hologram. */
+  constructor(head: THREE.Object3D, rest: readonly number[], private readonly as?: (m: THREE.Material) => THREE.Material) {
     this.group.position.set(0 - rest[0], 2.02 - rest[1], 0.045 - rest[2]);
     this.group.rotation.x = -0.06;
     head.add(this.group);
@@ -164,19 +216,26 @@ export class Hat {
       c.removeFromParent();
     }
     this.live = null;
+    this.top = 0;
     const parts: Parts = { solid: new Mesher(), glow: new Mesher(), live: new Mesher() };
     (HATS[shape] ?? HATS.none)(parts);
     const put = (m: Mesher, mat: THREE.Material): THREE.Mesh | null => {
       if (m.empty) return null;
-      const g = new THREE.Mesh(m.geometry(), mat);
-      g.castShadow = true;
+      const g = new THREE.Mesh(m.geometry(), this.as?.(mat) ?? mat);
+      if (this.as) {
+        edges(g.geometry);
+        g.renderOrder = 5;
+      }
+      g.geometry.computeBoundingBox();
+      this.top = Math.max(this.top, g.geometry.boundingBox!.max.y);
+      g.castShadow = !this.as;
       g.frustumCulled = false;
       this.group.add(g);
       return g;
     };
-    put(parts.solid, lit);
+    put(parts.solid, shape === 'prism' ? crystal : lit);
     put(parts.glow, bright);
-    this.live = put(parts.live, shape === 'prop' ? lit : bright);
+    this.live = put(parts.live, shape === 'prism' ? crystal : shape === 'prop' ? lit : bright);
   }
 
   /** `speed` is metres a second: propellers like speed. */
@@ -184,10 +243,15 @@ export class Hat {
     const l = this.live;
     if (!l) return;
     if (this.shape === 'prop') l.rotation.y += dt * (2 + Math.abs(speed) * 1.2);
-    else if (this.shape === 'halo') l.position.y = Math.sin(time * 2) * 0.012;
+    else if (this.shape === 'prism') {
+      l.rotation.y += dt * (0.9 + Math.abs(speed) * 0.05);
+      l.position.y = Math.sin(time * 1.7) * 0.016;
+    } else if (this.shape === 'halo') l.position.y = Math.sin(time * 2) * 0.012;
     else {
       l.scale.set(1 + Math.sin(time * 17) * 0.05, 1 + Math.sin(time * 13) * 0.11 + Math.sin(time * 29) * 0.05, 1 + Math.sin(time * 19 + 1) * 0.05);
       l.rotation.x = -Math.min(0.5, Math.abs(speed) * 0.014);
     }
   }
 }
+/** Every material a hat can have. */
+export const HAT_LOOKS: readonly THREE.Material[] = [lit, bright, crystal];

@@ -14,21 +14,33 @@ npm start          # the finished game and its leaderboard on http://localhost:8
 
 - `src/sim/` – the game rules. No graphics, no browser APIs, fixed 120 ticks a second, deterministic: the same inputs always give the same run. Never use `Math.random`, `Math.sin` or the clock here.
 - `src/sim/tuning.ts` – every number that shapes how the bike rides.
-- `src/gen/` – maps from seeds. `spec.ts` (days, seeds, links, themes), `map.ts` (the land and its coast), `road.ts` (eight shapes of road), `cuts.ts` (hidden shortcuts), `ends.ts` (where a race starts and finishes), `hops.ts` (the islands without a road), `rules.ts` (the numbers every map shares, and what each layout is like), `furnish.ts` (buildings, bridges, caves, rocks, trees), `sets.ts` (big sights, a different handful on every island), `looks.ts` (colours and skies), `find.ts` (first version of a map the robot can ride), `build.ts` (meshes and the map picture), `worker.ts` (runs it all in the background). A cave is a cutting through a hill with the hill itself (`roof`) put back on top, so you can ride over it. The same determinism rules apply to everything that shapes the map; that includes never sorting with a random comparator, which every browser does differently.
+- `src/gen/` – maps from seeds. `spec.ts` (days, seeds, links, themes), `map.ts` (the land and its coast), `road.ts` (eight shapes of road), `cuts.ts` (hidden shortcuts), `ends.ts` (where a race starts and finishes), `hops.ts` (the islands without a road), `rules.ts` (the numbers every map shares, and what each layout is like), `furnish.ts` (where buildings, bridges, caves, rocks and trees go), `shape/` (what each of them is made of), `sets.ts` (big sights, a different handful on every island), `looks.ts` (colours and skies), `find.ts` (first version of a map the robot can ride), `build.ts` (meshes and the map picture), `worker.ts` (runs it all in the background). A cave is a cutting through a hill with the hill itself (`roof`) put back on top, so you can ride over it. The same determinism rules apply to everything that shapes the map; that includes never sorting with a random comparator, which every browser does differently.
 - `src/sim/pilot.ts` – the robot that rides every map to the goal before you may play it. Its time is the "By road" time, or "Long way" where there is no road. It also rides the shortcuts and jumps every ramp: a map with a road needs two shortcuts that beat it (one, if that takes too many tries), and ramps it can't clear are taken away.
-- `src/render/backdrop.ts` – the islands and mountains on the horizon. Only drawn, never ridden on. `setMesh.ts` draws what `sets.ts` places. `afloat.ts` has the ships, and the plants and animals in the lakes and shallows; none of it can be bumped into, so it is free to change.
+- `src/render/backdrop.ts` – the islands and mountains on the horizon. Only drawn, never ridden on. `afloat.ts` has the ships, and the plants and animals in the lakes and shallows; none of it can be bumped into, so it is free to change.
 - `src/render/`, `src/audio/`, `src/input/`, `src/ui/` – what you see, hear, press and click.
 - `src/store.ts`, `src/ghost.ts` – your best times and ghosts, kept in this browser.
-- `src/items.ts` – every item, its rarity, the boxes and their odds. Add an item here and it appears in the garage and the boxes. `src/wallet.ts` – Bikles and what you own, kept in this browser.
+- `src/items.ts` – every item, its rarity, the boxes and their odds. Add an item here and it appears in the garage and the boxes. `src/wallet.ts` – Bikles and what you own, kept in this browser. `src/deals.ts` – what the shop sells, `src/pay.ts` – buying it, `src/market.ts` – the item shop: prices and the eight items of a day, `src/prizes.ts` – what the first ten of a day win.
+- `src/render/bikes.ts` – the ten bikes. They all ride the same and only look different; `skeleton.ts` has the bones they share, and any paint goes on any bike.
+- `src/render/room.ts` – the vault, the shop, the stage, the box store and the garage: one long building in a scene of its own, and the camera walks from one to the next. The first time any of them is opened, all of it is made ready behind the roller door (`settled` in `main.ts`), so nothing is loaded on the way. While you are in there the map is neither moved nor drawn, and what is out of sight leaves the scene. `src/ui/shop.ts` hangs the buttons on the things in it (`data-pin`).
+- `src/ui/loading.ts` – the loading screen. Choosing a map only works out its picture (`src/gen/look.ts`); the map itself is built once you press Ride.
 - `src/quests.ts` – three quests a day, one from each list. Add one to a list and it takes its turn; `did()` in `main.ts` reports what happens on a ride. `src/ui/pit.ts` draws the pit board they hang on.
 - `src/audio/ui.ts` – the sounds of the menu. Every button makes one: `listen()` in `src/ui/menu.ts` picks it from what the button does, and `data-snd` on a button overrides that. `src/audio/music.ts` is one song for the whole game: riding turns up a band that is always playing along, so it never starts over.
 - `src/replay.ts`, `src/online.ts`, `server/` – the leaderboard.
-- `src/rivals.ts` – which ghosts from the leaderboard you ride against, up to ten a map, kept in this browser. `src/render/ghosts.ts` draws them, your own best and their names. They appear the moment you start, on exactly your spot. Names are part of the page, so they keep their size and stay out of the motion blur; they stack instead of covering each other, and fade when the ghost is far away or something solid is in between.
-- `src/ui/film.ts` – the bar under a replay. The replay itself plays a ghost's recording on your bike's place: `roll()` in `main.ts`.
+- `src/rivals.ts` – which ghosts from the leaderboard you ride against, up to ten a map, kept in this browser. `src/render/ghosts.ts` draws them, your own best and their names. Each ghost wears its rider's own bike, paint, suit, helmet and hat, turned into a hologram by `src/render/hologram.ts`; boosts are left out. The server keeps the outfit a rider last had on (`riders.worn`). They appear the moment you start, on exactly your spot. Names are part of the page, so they keep their size and stay out of the motion blur; they stack instead of covering each other, and fade when the ghost is far away or something solid is in between.
+- `src/settings.ts` – every setting and its default, `src/ui/options.ts` – the page they are on, in four tabs. `src/ui/choose.ts` is the chooser used in place of the browser's own lists. `src/render/pacer.ts` keeps to the frame limit.
+- `src/ui/finish.ts` – what the menu after a run works out: the riders around you and the gaps to your best and to the ghosts. `src/ui/trace.ts` draws the way you went on the map picture.
+- `src/lang/` – the languages, see below.
+- `src/ui/film.ts` – the bar and the pressed keys under a replay. The replay itself plays a ghost's recording on your bike's place: `roll()` in `main.ts`.
 
 ## Shortcuts
 
 A shortcut is never shown: no dirt, no signs, no ramp, no gate, nothing on the map picture. It has to look like part of the island: a few islets in a bay, rock stacks in a gorge, a fallen tree, a broken bridge, a gully, a cave. The player reads the land and takes the risk. Islets must never lie in a row like a road cut to pieces: they are uneven, off to one side, and strewn among many others. Keep it that way when adding a kind to `cuts.ts`; `tests/map.test.ts` checks it.
+
+## Hitboxes
+
+One description serves for drawing and for hitting: `src/gen/shape/` builds everything from the shapes in `shapes.ts`, `Mesher` turns them into a picture and `Solids` into obstacles. Put new things there and they are solid by themselves. Say `soft()` before the parts one should ride through, such as leaves, cloth, crops and wires; anything thinner than 16 cm is let through anyway. `tests/hitbox.test.ts` measures how far picture and hitbox are apart.
+
+In the air the helmet counts too: it stops at a ceiling, which ends the climb but not the run.
 
 ## Starts and finishes
 
@@ -40,7 +52,7 @@ A new map comes at 23:00 Central European time, everywhere at the same moment (2
 
 ## Changing the generator
 
-Any change that alters existing maps makes old times and ghosts meaningless. Raise `GEN_VERSION` in `src/gen/spec.ts` for such a change (now 5): times from other versions stay stored but are no longer shown. Once the game is public, also keep the old generator for older days.
+Any change that alters existing maps makes old times and ghosts meaningless. Raise `GEN_VERSION` in `src/gen/spec.ts` for such a change (now 6): times from other versions stay stored but are no longer shown. Once the game is public, also keep the old generator for older days.
 
 ## Links
 
@@ -54,11 +66,29 @@ One small Node 24 server and a SQLite file (`data/bikle.db`) are all it needs. S
 
 ## Items and boxes
 
-Items only change how things look. Bikles (`bolts` in the code) are earned by riding and quests and can't be bought, and the game shows the exact odds from `src/items.ts`. Patterns are drawn by the shader in `src/render/skins.ts`, hats are built in `src/render/hats.ts`. The wallet lives in the browser, so somebody determined can edit their own; it gives no advantage on the leaderboard.
+Items only change how things look. The game shows the exact odds from `src/items.ts`. Patterns are drawn by the shader in `src/render/skins.ts`, hats are built in `src/render/hats.ts`. The wallet lives in the browser, so somebody determined can edit their own; it gives no advantage on the leaderboard.
+
+Bikles (`bolts` in the code): a new rider starts with 100, a quest pays 20, and finishing a map pays nothing. The first three on a map of the day win 1,100, 600 and 300, and places 4 to 10 win 100 each, once, after that day is over. The server decides who they are, and the game collects the prize the next time it is opened.
+
+The item shop sells eight items a day for Bikles, the same eight for everybody. A box opens with a row of items that spins past (`src/ui/reel.ts`), and then the item pops out of the box. The row is drawn by hand with motion blur, as separate cards in deep colours that grow towards the middle, and the room behind it stands still meanwhile: sharp bright cards flying past flicker, and that hurts the eyes. What you get is drawn by `roll()` with the odds on the screen before any of that begins. Every item of a rarity is equally likely, also the ones the player already has; a double pays some Bikles back (`REFUND`). Fifty legendary boxes in a row always hold a mythic (`NET`); the wallet counts them. The game doesn’t mention it.
+
+`src/render/boost.ts` draws the boosts and `src/render/scarf.ts` the scarf. To see a boost, look at it in the garage.
+
+## Selling Bikles
+
+Bikles and boxes are sold through Stripe Checkout. The player pays on Stripe's page in a new tab, so card numbers never come near this game. `server/till.ts` starts the purchase and asks Stripe whether it is paid; only then does the game hand it over, once. Without a key the shop says that buying isn't open yet, and nothing is ever handed over for free.
+
+1. Make a Stripe account and add the bank account the money should go to.
+2. In Stripe's dashboard, make a restricted key that may only write and read Checkout Sessions.
+3. Copy `.env.example` to `.env` and put the key behind `STRIPE_KEY=`. Restart the server. `.env` is not in git. Whoever has the key can use the account, so never share it.
+4. Start with a test key (`rk_test_...`) and the card 4242 4242 4242 4242, any later date, any three digits. The shop then says that it is in test mode. A live key (`rk_live_...`) takes real money.
+5. On the internet, also set `PUBLIC_URL`, and add a webhook to `/api/stripe` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`, with its secret in `STRIPE_WEBHOOK_SECRET`.
+
+Before taking real money, the game needs terms, a privacy page and a way to ask for a refund. Some countries have rules for paid boxes with random contents. What was bought is kept by the server, but the wallet is still in the browser: clearing the browser's data loses it.
 
 ## Flips
 
-In the air: jump again and hold for a backflip, brake for a front flip. On a controller the steering stick does it too: back is a backflip, forward a front flip. `src/input/flipStick.ts` decides what counts as a push, so that steering doesn't flip and flipping doesn't steer.
+In the air: right mouse button for a front flip, `Space` again and hold for a backflip. On a controller the jump button does the front flip, and the steering stick both: forward is a front flip, back a backflip. The settings can turn that round. Each has its own binding and may share a button with jump, nothing else. Front flips and backflips landed in one jump are a merge flip, which pays like that many of one kind. `src/input/flipStick.ts` decides what counts as a push, so that steering doesn't flip and flipping doesn't steer.
 
 ## Pausing
 
@@ -67,6 +97,20 @@ The pause card is only a menu. The ride and its clock go on under it with nobody
 ## Cameras
 
 Two, switched while riding with `V`, L1 or the Camera button on a phone, or picked in the settings (Square in a replay). Chase stays right behind the bike: the mouse and the right stick don't move it. Free is turned by them, keeps the angle you gave it, and comes closer when a wall or a hill is in the way (`src/render/sight.ts`). `C` or a press on the right stick puts the free one behind the bike. Every run starts with the camera behind the bike.
+
+The mouse wheel, `=` and `-`, or up and down on the D-pad bring either camera closer or move it away, in the eight steps of `ZOOMS` in `src/render/camera.ts`. The step is a setting, so it stays. Under a roof or in a cave the camera ducks to stay below the ceiling.
+
+## Replays
+
+Speeds from 0.25 to 4 (`1` to `5`, up and down, or L2 and R2), left and right to jump three seconds, and what the rider pressed in the bottom left corner. The server hands out a rough log of the keys (`src/keylog.ts`), never the exact presses: with those anybody could submit somebody else's run as their own. Runs from before the log existed only show the speed.
+
+## Languages
+
+English, Spanish, French, German, Portuguese and Arabic; at first the one the browser is set to. The code is written in English throughout. `src/lang/words.txt` has a line per text with all languages side by side, `{n}` for a number and `{}` for a word, and `lang.ts` swaps texts as they reach the page. After changing or adding a text, change its line there; a text without one stays English. Names of riders and maps are never translated (`translate="no"`), and text painted on a canvas has to go through `say()`.
+
+## Installing
+
+`public/` has the manifest, the icons and a small service worker, so browsers offer to install the game; the button is in the settings (`src/install.ts`). The service worker is only used in the finished game, not in development. Browsers need https for this, except on localhost.
 
 ## Controllers
 

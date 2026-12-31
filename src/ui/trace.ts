@@ -5,11 +5,11 @@ export interface Line { at: Float32Array; secs: number }
 const FAST = 5; // times quicker than the ride was
 const REST = 1.1; // seconds at the goal before going again
 
-/** A tiny bike that rides the map picture in the menu, over and over, until the picture is gone. */
-export function trace(el: HTMLCanvasElement, line: Line): void {
+/** A tiny bike that rides the map picture in the menu, over and over, until the picture is gone. `whole` also shows the way it goes from the start. */
+export function trace(el: HTMLCanvasElement, line: Line, whole = false): void {
   const g = el.getContext('2d')!;
   const n = line.at.length / 2;
-  if (n < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (n < 2) return;
   const k = el.width / (HALF * 2);
   const px = (i: number): [number, number] => {
     const a = Math.max(0, Math.min(n - 1.001, i));
@@ -18,6 +18,21 @@ export function trace(el: HTMLCanvasElement, line: Line): void {
     const mix = (o: number): number => line.at[j * 2 + o] * (1 - t) + line.at[j * 2 + 2 + o] * t;
     return [(HALF - mix(0)) * k, (HALF - mix(1)) * k];
   };
+  let way: Path2D | null = null;
+  if (whole) {
+    way = new Path2D();
+    for (let i = 0; i < n; i++) way.lineTo(...px(i));
+  }
+  const path = (): void => {
+    if (!way) return;
+    g.lineCap = g.lineJoin = 'round';
+    for (const [colour, wide] of [['#241a2a', 13], ['#ffb534', 7]] as const) {
+      g.strokeStyle = colour;
+      g.lineWidth = wide;
+      g.stroke(way);
+    }
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return path();
   const secs = Math.max(3.5, line.secs / FAST);
   const born = performance.now();
   const draw = (now: number): void => {
@@ -27,6 +42,7 @@ export function trace(el: HTMLCanvasElement, line: Line): void {
     const u = Math.min(1, t / secs) * (n - 1);
     const fade = Math.min(1, t * 4, (secs + REST - t) * 3);
     g.clearRect(0, 0, el.width, el.height);
+    path();
     // The dust behind it
     const tail = (n - 1) * 0.13;
     g.lineCap = 'round';

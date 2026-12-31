@@ -4,6 +4,23 @@ import type { World } from '../sim/world';
 interface Point { x: number; y: number; z: number }
 const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
 
+/** How far it is from `p` straight up to something solid, up to `reach` metres. Under open sky that is Infinity. */
+export function roomAbove(world: World, p: Point, reach: number): number {
+  Object.assign(ray.origin, { x: p.x, y: p.y, z: p.z });
+  Object.assign(ray.dir, { x: 0, y: 1, z: 0 });
+  const hill = world.landHeight(p.x, p.z, p.y + reach) - p.y;
+  let free = hill > 0.5 ? hill : Infinity;
+  world.gather(p.x, p.z, 1);
+  for (let k = 0; k < world.nearCount; k++) {
+    const i = world.near[k];
+    const o = world.data.obstacles[i];
+    if (o.breakable || o.kind === 'tree' || o.kind === 'post' || !world.close(i, p.x, p.z, 0.01, p.y, p.y + reach)) continue;
+    const hit = world.collider(i).castRay(ray, Math.min(free, reach), true);
+    if (hit >= 0) free = Math.min(free, hit);
+  }
+  return free;
+}
+
 /** How far you get from `a` towards `b` before land or something solid is in the way, in metres. */
 export function clearTo(world: World, a: Point, b: Point): number {
   const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];

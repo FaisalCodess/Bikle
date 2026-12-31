@@ -7,6 +7,7 @@ export interface Result {
   ghost: string;
   at: number; // when it was last ridden
   posted?: number; // best time the leaderboard has
+  log?: string; // every press of the best run, so it can be sent again
 }
 const PREFIX = 'bikle.map.';
 const cache = new Map<string, Result | null>();
@@ -25,11 +26,11 @@ export function resultOf(spec: MapSpec): Result | null {
 }
 
 /** Adds a finished run. Returns the previous best, or 0 if this is the first. */
-export function addRun(spec: MapSpec, ticks: number, ghost: () => string): number {
+export function addRun(spec: MapSpec, ticks: number, ghost: () => string, log: () => string = () => ''): number {
   const old = resultOf(spec);
   const before = old?.times[0] ?? 0;
-  const r: Result = { times: [...(old?.times ?? []), ticks].sort((a, b) => a - b).slice(0, 10), tries: (old?.tries ?? 0) + 1, ghost: old?.ghost ?? '', at: Date.now(), posted: old?.posted };
-  if (!before || ticks < before) r.ghost = ghost();
+  const r: Result = { times: [...(old?.times ?? []), ticks].sort((a, b) => a - b).slice(0, 10), tries: (old?.tries ?? 0) + 1, ghost: old?.ghost ?? '', at: Date.now(), posted: old?.posted, log: old?.log };
+  if (!before || ticks < before) (r.ghost = ghost()), (r.log = log());
   write(PREFIX + mapKey(spec), r);
   return before;
 }
@@ -68,6 +69,12 @@ export function markPosted(spec: MapSpec, ticks: number): void {
   if (r) write(PREFIX + mapKey(spec), { ...r, posted: ticks });
 }
 
+/** The leaderboard doesn't take that run: no use sending it again. */
+export function forgetLog(spec: MapSpec): void {
+  const r = resultOf(spec);
+  if (r) write(PREFIX + mapKey(spec), { ...r, log: undefined });
+}
+
 function write(key: string, r: Result): void {
   cache.set(key, r);
   for (let i = 0; i < 6; i++) {
@@ -98,6 +105,7 @@ function dropOldestGhost(except: string): boolean {
   if (!oldest) return false;
   const r = JSON.parse(localStorage.getItem(oldest)!) as Result;
   r.ghost = '';
+  delete r.log;
   localStorage.setItem(oldest, JSON.stringify(r));
   cache.delete(oldest);
   return true;

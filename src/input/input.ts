@@ -4,8 +4,11 @@ import type { Settings } from '../settings';
 import { FlipStick } from './flipStick';
 import { ACTIONS, type Action, padStyle, type PadStyle } from './bindings';
 
-export type MenuMove = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabLeft' | 'tabRight' | 'square';
-const MENU_BUTTONS: [number, MenuMove][] = [[0, 'ok'], [1, 'back'], [2, 'square'], [4, 'tabLeft'], [5, 'tabRight'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
+export type MenuMove = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabLeft' | 'tabRight' | 'square' | 'slower' | 'faster';
+const MENU_BUTTONS: [number, MenuMove][] = [[0, 'ok'], [1, 'back'], [2, 'square'], [4, 'tabLeft'], [5, 'tabRight'], [6, 'slower'], [7, 'faster'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
+
+/** A stick pushed while the settings wait for a control: 0 is the left one, 1 the right. */
+export interface Push { stick: number; way: 'forward' | 'back' | 'side' }
 
 export type Device = 'keyboard' | 'pad' | 'touch';
 
@@ -28,17 +31,19 @@ export class Input {
   lookY = 0;
   /** How far the right stick is pushed sideways while a menu is open, -1 to 1. */
   turn = 0;
+  /** Both sticks as the controller reports them, for the settings to show. */
+  readonly sticks = [0, 0, 0, 0];
   onAction: (a: Action) => void = () => {};
   onDevice: () => void = () => {};
   /** Rumbling made the controller drop out, so vibration has just been turned off. */
   onShaky: () => void = () => {};
   /** Controller buttons while a menu is open. */
   onMenu: (move: MenuMove) => void = () => {};
-  /** When set, the next key or button goes here instead of the game. */
-  capture: ((code: string | null, button: number) => void) | null = null;
+  /** When set, the next key, button or push of a stick goes here instead of the game. */
+  capture: ((code: string | null, button: number, push?: Push) => void) | null = null;
   enabled = false;
   /** Written by the touch controls. */
-  readonly touch = { x: 0, y: 0, active: false, brake: false, jump: false, boost: false, drift: false };
+  readonly touch = { x: 0, y: 0, active: false, brake: false, jump: false, boost: false, drift: false, front: false, back: false };
 
   private readonly down = new Set<string>();
   private readonly held = Object.fromEntries(ACTIONS.map((a) => [a, false])) as Record<Action, boolean>;
@@ -47,11 +52,16 @@ export class Input {
   /** Buttons that were down when play began do nothing until let go. */
   private readonly padMuted = new Array<boolean>(20).fill(false);
   private menuStick = 0;
+  /** Which sticks are pushed away from the middle, so that holding one counts once. */
+  private readonly pushed = [false, false];
   private jumpTap = false;
   private steerKey = 0;
   private stickX = 0;
   private stickY = 0;
   private readonly flips = new FlipStick();
+  /** Flip buttons held since the jump they made, or since before the bike left the ground. */
+  private readonly spent = { frontflip: false, backflip: false };
+  private readonly early = { frontflip: false, backflip: false };
   private triggerBrake = 0;
   private triggerGas = 0;
   private pad: Gamepad | null = null;
@@ -119,6 +129,7 @@ export class Input {
     this.padAny.fill(false);
     this.padMuted.fill(false);
     this.stickX = this.stickY = this.triggerBrake = this.triggerGas = 0;
+    this.sticks.fill(0);
     this.menuStick = this.turn = 0;
   }
 
@@ -156,7 +167,7 @@ export class Input {
     this.jumpTap = false;
     this.stickX = this.stickY = this.triggerBrake = this.triggerGas = 0;
     this.flips.reset();
-    this.touch.active = this.touch.brake = this.touch.jump = this.touch.boost = this.touch.drift = false;
+    this.touch.active = this.touch.brake = this.touch.jump = this.touch.boost = this.touch.drift = this.touch.front = this.touch.back = false;
     this.touch.x = this.touch.y = 0;
   }
 
@@ -204,7 +215,7 @@ export class Input {
       return;
     }
     if (a === 'jump') this.jumpTap = true;
-    else if (a === 'restart' || a === 'pause' || a === 'camera' || a === 'recentre') this.onAction(a);
+    else if (a === 'restart' || a === 'pause' || a === 'camera' || a === 'recentre' || a === 'nearer' || a === 'farther') this.onAction(a);
   }
 
   /** Read the controller. Call once per frame. */
@@ -242,13 +253,23 @@ export class Input {
       this.padHeld[a] = now;
     }
     const swap = this.settings.swapSticks ? 2 : 0;
-    this.stickX = this.axis(p.axes[swap] ?? 0, 0.14);
-    this.stickY = this.axis(p.axes[swap + 1] ?? 0, 0.14);
-    const lx = this.axis(p.axes[2 - swap] ?? 0, 0.14);
-    const ly = this.axis(p.axes[3 - swap] ?? 0, 0.14);
+    const dead = this.settings.deadzone;
+    for (let i = 0; i < 4; i++) this.sticks[i] = p.axes[i] ?? 0;
+    this.stickX = this.axis(p.axes[swap] ?? 0, dead);
+    this.stickY = this.axis(p.axes[swap + 1] ?? 0, dead);
+    const lx = this.axis(p.axes[2 - swap] ?? 0, dead);
+    const ly = this.axis(p.axes[3 - swap] ?? 0, dead);
     // The left stick moves through a menu, so there it is always the right one, swapped or not.
-    const side = this.enabled ? 0 : this.axis(p.axes[2] ?? 0, 0.14);
+    const side = this.enabled ? 0 : this.axis(p.axes[2] ?? 0, dead);
     this.turn = side * Math.abs(side);
+    for (const i of [0, 1]) {
+      const x = p.axes[i * 2] ?? 0;
+      const y = p.axes[i * 2 + 1] ?? 0;
+      const far = Math.max(Math.abs(x), Math.abs(y));
+      const fresh = far > 0.6 && !this.pushed[i];
+      if (far > 0.6 || far < 0.3) this.pushed[i] = far > 0.6;
+      if (fresh) this.capture?.(null, -1, { stick: i, way: Math.abs(x) >= Math.abs(y) ? 'side' : y < 0 ? 'forward' : 'back' });
+    }
     if (!this.enabled) {
       const y = p.axes[1] ?? 0;
       const push = Math.abs(y) > 0.6 ? Math.sign(y) : Math.abs(y) < 0.3 ? 0 : this.menuStick;
@@ -256,7 +277,7 @@ export class Input {
       this.menuStick = push;
     }
     if (used || this.stickX !== 0 || this.stickY !== 0 || lx !== 0 || ly !== 0) this.usePad(time);
-    const k = 3.4 * this.settings.lookSpeed * dt;
+    const k = 3.4 * this.settings.padLook * dt;
     this.lookX -= lx * Math.abs(lx) * k;
     this.lookY += ly * Math.abs(ly) * k * (this.settings.invertY ? -1 : 1);
     this.triggerBrake = p.buttons[this.settings.bindings.pad.back]?.value ?? 0;
@@ -267,7 +288,7 @@ export class Input {
 
   private axis(v: number, dead: number): number {
     const a = Math.abs(v);
-    return a < dead ? 0 : Math.sign(v) * Math.min(1, (a - dead) / (0.95 - dead));
+    return a < dead ? 0 : Math.sign(v) * Math.min(1, (a - dead) / Math.max(0.05, 0.95 - dead));
   }
 
   /** Fill `out` for one simulation tick. `air` is how long the bike has been off the ground, below zero while it is on it. */
@@ -282,10 +303,13 @@ export class Input {
     // A tap shorter than one frame still has to count as a hop.
     out.jump = h.jump || p.jump || t.jump || this.jumpTap;
     this.jumpTap = false;
-    out.flip = this.flips.read(this.stickX, this.stickY, air, out.jump);
+    const { stickFlips } = this.settings;
+    const stick = stickFlips === 'off' ? 0 : this.flips.read(this.stickX, this.stickY, air, out.jump) * (stickFlips === 'pull' ? -1 : 1);
+    out.flip = clamp(stick + (this.flipHeld('backflip', t.back, air) ? 1 : 0) - (this.flipHeld('frontflip', t.front, air) ? 1 : 0), -1, 1);
     // Nobody pulls a stick perfectly straight: a flip shouldn't turn the bike a little as well.
-    const x = out.flip !== 0 && Math.abs(this.stickX) < 0.4 ? 0 : this.stickX;
-    let steer = this.steerKey + x * (0.55 + 0.45 * Math.abs(x));
+    const x = stick !== 0 && Math.abs(this.stickX) < 0.4 ? 0 : this.stickX;
+    const straight = { gentle: 0.25, normal: 0.55, direct: 1 }[this.settings.steering];
+    let steer = this.steerKey + x * (straight + (1 - straight) * Math.abs(x));
     if (t.active) steer += t.x * (0.5 + 0.5 * Math.abs(t.x));
     out.steer = clamp(steer, -1, 1);
 
@@ -297,14 +321,33 @@ export class Input {
     out.drift = h.drift || p.drift || t.drift;
   }
 
+  /** Is this flip button held, and meant for a flip? The press that made the bike jump isn't, until you let go and press again. */
+  private flipHeld(a: 'frontflip' | 'backflip', touched: boolean, air: number): boolean {
+    if (!(this.held[a] || this.padHeld[a] || touched)) return (this.spent[a] = this.early[a] = false);
+    if (air < 0) this.early[a] = true;
+    // Held over a ramp it works, but a bump in the road is over before it counts.
+    return air >= 0 && !this.spent[a] && !(this.early[a] && air < 0.2);
+  }
+
+  /** The bike has just jumped. */
+  jumped(): void {
+    const { keys, pad } = this.settings.bindings;
+    for (const a of ['frontflip', 'backflip'] as const) {
+      const shared = (a === 'frontflip' && this.touch.front) || keys[a].some((k) => k !== '' && keys.jump.includes(k) && this.down.has(k)) || (pad[a] >= 0 && pad[a] === pad.jump && this.padHeld[a]);
+      if (shared) this.spent[a] = true;
+      else this.early[a] = false; // held through the jump: meant
+    }
+  }
+
   vibrate(strong: number, weak: number, ms: number): void {
-    if (!this.settings.vibration) return;
+    const { vibration, rumble } = this.settings;
+    if (!vibration || rumble === 0) return;
     if (this.device === 'pad') {
       const act = this.pad?.vibrationActuator;
       if (!act) return;
       this.rumble.duration = ms;
-      this.rumble.strongMagnitude = clamp(strong, 0, 1);
-      this.rumble.weakMagnitude = clamp(weak, 0, 1);
+      this.rumble.strongMagnitude = clamp(strong * rumble, 0, 1);
+      this.rumble.weakMagnitude = clamp(weak * rumble, 0, 1);
       this.rumbled = performance.now();
       act.playEffect('dual-rumble', this.rumble).catch(() => {});
     } else if (this.device === 'touch' && strong > 0.3) {

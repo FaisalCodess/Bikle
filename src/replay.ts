@@ -65,11 +65,11 @@ export class InputLog {
 }
 
 /** Ride a recorded run again. Returns its time in ticks, or null if it never reached the goal. */
-export function replay(world: World, log: string, each?: (sim: BikeSim) => void): number | null {
+export function replay(world: World, log: string, each?: (sim: BikeSim, input: SimInput) => void): number | null {
   const raw = atob(log);
   const sim = new BikeSim(world);
   const input: SimInput = { steer: 0, throttle: 0, brake: 0, boost: false, drift: false, jump: false, flip: 0 };
-  each?.(sim);
+  each?.(sim, input);
   let total = 0;
   for (let i = 0; i + 3 < raw.length; i += 4) {
     const [a, b, c, d] = [raw.charCodeAt(i), raw.charCodeAt(i + 1), raw.charCodeAt(i + 2), raw.charCodeAt(i + 3)];
@@ -84,7 +84,7 @@ export function replay(world: World, log: string, each?: (sim: BikeSim) => void)
       input.jump = (c & 4) !== 0;
       input.flip = d >> 6 === 1 ? 1 : d >> 6 === 2 ? -1 : 0;
       sim.step(input);
-      each?.(sim);
+      each?.(sim, input);
       if (sim.finished) return sim.clock <= MAX_TICKS ? sim.clock : null;
       if (sim.drowned || sim.wrecked) return null;
     }

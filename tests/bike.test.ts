@@ -51,8 +51,8 @@ describe('drifting', () => {
   });
 });
 
-/** Full-speed jump on the flat, holding a flip for `flip` seconds once airborne. */
-function trick(flip: number, dir: 'jump' | 'brake' = 'jump', ramp = false): { rec: ReturnType<typeof recorder>; sim: BikeSim; air: number; apex: number } {
+/** Full-speed jump on the flat, holding a flip for `flip` seconds once airborne, and then one the other way for `then` seconds. */
+function trick(flip: number, dir: 1 | -1 = 1, ramp = false, then = 0): { rec: ReturnType<typeof recorder>; sim: BikeSim; air: number; apex: number } {
   const lip = -120;
   const sim = new BikeSim(flat([], ramp ? (_, z) => (z > lip - 15 && z <= lip ? ((z - lip + 15) / 15) * 4.2 : 0) : undefined));
   const rec = recorder();
@@ -64,7 +64,7 @@ function trick(flip: number, dir: 'jump' | 'brake' = 'jump', ramp = false): { re
   for (let k = 0; k < 600 && !left(); k++) {
     air += DT;
     apex = Math.max(apex, sim.s.y);
-    ride(sim, DT, { throttle: 1, [dir]: air < flip ? (dir === 'jump' ? true : 1) : dir === 'jump' ? false : 0 }, rec.tick);
+    ride(sim, DT, { throttle: 1, flip: air < flip ? dir : air > flip + 0.05 && air < flip + 0.05 + then ? -dir : 0 }, rec.tick);
   }
   return { rec, sim, air, apex };
 }
@@ -92,19 +92,50 @@ describe('jumps and flips', () => {
     expect(one.sim.s.speed).toBeGreaterThan(plain.sim.s.speed + 3);
   });
   it('counts front flips too', () => {
-    expect(trick(0.72, 'brake').rec.list.find((e) => e[0] === Ev.Flip)?.[1]).toBe(-1);
+    expect(trick(0.72, -1).rec.list.find((e) => e[0] === Ev.Flip)?.[1]).toBe(-1);
   });
   it('crashes when a flip is left half done', () => {
     let crashed = 0;
     for (let h = 0.3; h < 1.2; h += 0.05) if (trick(h).rec.has(Ev.Crash)) crashed++;
     expect(crashed).toBeGreaterThan(2);
   });
+  it('counts one of each as a merge flip, paid like a double', () => {
+    let found = 0;
+    for (const dir of [1, -1] as const) for (let a = 0.6; a < 0.9; a += 0.04) for (let b = 0.7; b < 1.2; b += 0.04) {
+      const r = trick(a, dir, true, b);
+      const m = r.rec.list.find((e) => e[0] === Ev.Merge);
+      if (!m) continue;
+      found++;
+      expect(m[1]).toBe(2);
+      expect(r.rec.has(Ev.Flip)).toBe(false);
+      expect(r.sim.s.boost).toBeCloseTo(trick(0, 1, true).sim.s.boost + 1, 5);
+    }
+    expect(found).toBeGreaterThan(5);
+  });
+  it('gives nothing for rocking to and fro', () => {
+    const r = trick(0.3, 1, true, 0.3);
+    expect(r.rec.has(Ev.Merge) || r.rec.has(Ev.Flip)).toBe(false);
+  });
+  it('braking in the air doesn’t flip, and a plain jump is never a rough landing', () => {
+    // Onto hills of every size and slope
+    for (let k = 0; k < 40; k++) {
+      const sim = new BikeSim(flat([], (_x, z) => 6 + 5.5 * Math.sin(z / (5 + (k % 8) * 3) + k)));
+      const rec = recorder();
+      ride(sim, 5, { throttle: 1 }, rec.tick);
+      for (let j = 0; j < 4 && !sim.wrecked; j++) {
+        ride(sim, DT, { throttle: 1, jump: true }, rec.tick);
+        ride(sim, 1.4, { throttle: 1, brake: j % 2 }, rec.tick);
+      }
+      expect(rec.has(Ev.Sloppy)).toBe(false);
+      expect(rec.has(Ev.Flip)).toBe(false);
+    }
+  });
   it('has room for two flips off a ramp', () => {
-    const plain = trick(0, 'jump', true);
+    const plain = trick(0, 1, true);
     let best = 0;
     const holds: string[] = [];
     for (let h = 0.4; h < 2.2; h += 0.05) {
-      const r = trick(h, 'jump', true);
+      const r = trick(h, 1, true);
       const f = r.rec.list.find((e) => e[0] === Ev.Flip)?.[1] ?? 0;
       best = Math.max(best, f);
       holds.push(`${h.toFixed(2)}:${r.rec.has(Ev.Crash) ? 'x' : f}`);

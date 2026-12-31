@@ -113,7 +113,11 @@ export class Music {
     if (!first) return;
     this.next = this.ctx.currentTime + 0.1;
     this.write(this.ctx.currentTime + 1);
-    this.timer = setInterval(() => this.write(this.ctx.currentTime + 1), 40) as unknown as number;
+    this.timer = setInterval(() => this.write(this.ctx.currentTime + (document.hidden ? 2.6 : 1)), 40) as unknown as number;
+  }
+  /** The page is out of sight, where timers run once a second at best: write further ahead. */
+  ahead(): void {
+    if (this.mood) this.write(this.ctx.currentTime + 2.6);
   }
   stop(): void {
     clearInterval(this.timer);

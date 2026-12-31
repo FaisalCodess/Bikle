@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { LOD_STEPS, chunkIndex, type Built } from '../gen/build';
 import { LOOSE } from '../gen/furnish';
+import { drawProp } from '../gen/shape/props';
+import { drawArch, drawRampLegs, drawStart } from '../gen/shape/roadside';
 import { LOOKS, SKY_LOOKS, type Look, type SkyLook } from '../gen/looks';
 import { HALF, type MapData } from '../gen/map';
 import { roadless, skyOf } from '../gen/spec';
 import { Rng, noise2 } from '../sim/rng';
+import { SQUARE } from '../sim/ball';
 import type { World } from '../sim/world';
 import { makeBackdrop } from './backdrop';
 import { Afloat, fillWaters } from './afloat';
 import { groundMaterial } from './ground';
-import { drawProp } from './kitMesh';
 import { landmarkGeometry } from './landmark';
 import { Mesher } from './mesher';
 import { bitsGeometry, grassGeometry, sway, treeGeometry, wind } from './plants';
@@ -154,10 +156,10 @@ export class WorldView {
         else groups.set(o.kind as Loose, [i]);
         return;
       }
-      if (o.look === 'none' || o.kind === 'tree') return;
+      if (i >= this.map.placed || o.look === 'none' || o.kind === 'tree') return;
       const m = this.part(o.x, o.z);
       if (o.kind === 'rock') {
-        m.world().paint(look.rock[i % 3], 0.1).rock(o.x, o.y, o.z, o.hx, o.hy, o.hz, o.yaw, i, 0.68);
+        m.world().paint(look.rock[i % 3], 0.1).rock(o.x, o.y, o.z, o.hx, o.hy, o.hz, o.yaw, i, SQUARE);
         // Moss, or snow, on the big ones
         if (o.hy > 1.6 && !look.lava) m.paint(look.grass[2], 0.06).rock(o.x, o.y + o.hy * 0.62, o.z, o.hx * 0.72, o.hy * 0.42, o.hz * 0.72, o.yaw, i, 0.5);
       } else if (o.kind === 'wall') {
@@ -198,16 +200,8 @@ export class WorldView {
         const big = o.look === 'ramp';
         for (let k = 0; k < (big ? 2 : 1); k++) for (const s of [1, -1]) plank(s * o.hx * 0.29, o.hy + 0.02, big ? -o.hz * 0.45 + k * o.hz * 0.62 : 0, o.hx * 0.72, 0.04, big ? 0.75 : 0.4, s * 0.6);
         m.paint('#80563d', 0.05);
-        for (const s of [1, -1]) {
-          plank(s * (o.hx + 0.05), 0, 0, 0.2, 0.45, long);
-          if (!big) continue;
-          for (const f of [o.hz - 0.4, 0]) m.box(s * (o.hx - 0.4), f * up - 3.7, f * run, 0.35, 7, 0.35);
-          // Pennants on the ones the road needs. The others you have to notice yourself.
-          if (!this.map.gaps.some((g) => !g.plain && (g.x - o.x) ** 2 + (g.z - o.z) ** 2 < 150)) continue;
-          m.paint('#fff3dc', 0.02).box(s * (o.hx + 0.5), 3, o.hz - 0.4, 0.16, 7, 0.16);
-          m.paint('#ff6a2b', 0.03).box(s * (o.hx + 1.5), 5.9, o.hz - 0.4, 1.9, 1.1, 0.08);
-          m.paint('#80563d', 0.05);
-        }
+        for (const s of [1, -1]) plank(s * (o.hx + 0.05), 0, 0, 0.2, 0.45, long);
+        if (big) drawRampLegs(m, o, this.map.gaps);
       }
     });
     for (const [kind, list] of groups) for (const look of kind === 'sign' ? ['left', 'right'] : [undefined]) this.buildLoose(kind, look === undefined ? list : list.filter((i) => this.map.obstacles[i].look === look), look);
@@ -313,26 +307,8 @@ export class WorldView {
     line(spawn, roadHalf, 3, spawn.y ?? 0);
     line(goal, roadHalf, 0, goal.y);
     const { ends } = map;
-    const y = top(goal.x, goal.z, goal.y);
-    const gate = (at: At, half: number, high: number, thick: number, a: string, b: string): void => {
-      const base = y;
-      for (const s of [-1, 1]) for (let k = -1; k < 6; k++) box(at, thick, high / 6, thick, s * half, base + ((k + 0.5) * high) / 6, 0, k % 2 ? a : b);
-      for (let k = -6; k <= 6; k++) box(at, half / 6.4, high * 0.16, thick * 0.75, (k * half) / 6.5, base + high * 1.05, 0, k % 2 ? a : b);
-    };
-    // The outside of the arch is exactly what counts as the finish: `goal.half` and `goal.high`.
-    const big = ends.goal === 'gate';
-    const thick = big ? 1.6 : 0.8;
-    const [wide, high] = [goal.half - thick / 2, goal.high / 1.13];
-    gate(goal, wide, high, thick, '#fff3dc', '#ff6a2b');
-    // A chequered band under the arch
-    for (let k = -10; k <= 10; k++) for (let r = 0; r < 2; r++) box(goal, wide / 10.8, 0.95, big ? 0.5 : 0.3, (k * wide) / 10.8, y + high - 1.6 - r * 0.95, 0, (k + r) % 2 ? '#fff3dc' : '#2c2433');
-    // Chequered flags on poles at the start, where there is ground to put them in
-    if (!['barn', 'ship'].includes(ends.start)) for (const s of [-1, 1]) {
-      const a = s * (roadHalf + (ends.decks[0]?.from <= 6 ? 1.1 : 1.6));
-      const b = top(spawn.x + Math.cos(spawn.heading) * a, spawn.z - Math.sin(spawn.heading) * a, spawn.y ?? 0);
-      for (let k = 0; k < 6; k++) box(spawn, 0.2, 1.05, 0.2, a, b + k, 3, k % 2 ? '#fff3dc' : '#ff6a2b');
-      for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) box(spawn, 0.42, 0.42, 0.06, a + s * (0.34 + i * 0.42), b + 5.2 - j * 0.42, 3, (i + j) % 2 ? '#fff3dc' : '#2c2433');
-    }
+    drawArch(this.part(goal.x, goal.z), map);
+    drawStart(this.part(spawn.x, spawn.z), map, (x, z) => world.terrainHeight(x, z));
 
     // Posts on both sides, close together so speed shows
     const n = road.length / 2;

@@ -40,8 +40,8 @@ export const TUNING = Object.freeze({
   levelRate: 3.2,
 
   // Landings (radians off level)
-  cleanLanding: 0.6,
-  crashLanding: 0.95,
+  cleanLanding: 0.7,
+  crashLanding: 1.05,
   crashSpeed: 13,
 });
 

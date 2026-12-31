@@ -7,6 +7,7 @@ import { HALF, type Gap, type Pond, type Stretch, type Tree } from './map';
 import { heading, radiusAt, STEP } from './road';
 import type { Rules } from './rules';
 import { placeSets } from './sets';
+import { trunkOf } from './shape/solidify';
 import type { Layout, Theme } from './spec';
 
 /** 0 oak, 1 poplar, 2 hawthorn, 3 pine, 4 cactus, 5 dead tree, 6 palm, 7 cherry, 8 birch, 9 bush. */
@@ -329,9 +330,12 @@ export function furnish(site: Site): Tree[] {
 
   // --- The big things ---
   const trees: Tree[] = [];
+  const grow = (t: Tree): void => {
+    trees.push(t);
+    if (t.kind !== BUSH) obstacles.push(trunkOf(t.kind, t.x, at(t.x, t.z), t.z, t.yaw, t.scale));
+  };
   const plant = (x: number, z: number, scale: number, kind: number): void => {
-    trees.push({ x, z, scale, yaw: rng.range(0, 6.28), kind });
-    obstacles.push({ kind: 'tree', x, z, y: at(x, z) + 2.2 * scale, hx: 0.3 * scale, hy: 2.2 * scale, hz: 0.3 * scale, yaw: 0, pitch: 0, breakable: false });
+    grow({ x, z, scale, yaw: rng.range(0, 6.28), kind });
     clear.push([x, z, 1.2]);
   };
   placeSets({ rng, theme, kit, trees, at, put, loose, spot, open, keep: (x, z, r) => clear.push([x, z, r]), tree: plant });
@@ -435,7 +439,8 @@ export function furnish(site: Site): Tree[] {
     const side = rng.next() < 0.5 ? -1 : 1;
     const calm = radiusAt(road, i) > 130 && radiusAt(road, Math.max(8, i - 5)) > 110;
     const p = beside(i, side * rng.range(half * 0.52, half - 0.7));
-    const taken = obstacles.some((o) => (o.x - p.x) * (o.x - p.x) + (o.z - p.z) * (o.z - p.z) < 60);
+    const near = (o: { x: number; z: number }): boolean => (o.x - p.x) * (o.x - p.x) + (o.z - p.z) * (o.z - p.z) < 60;
+    const taken = obstacles.some(near) || kit.props.some(near);
     if (taken) continue;
     const k = rng.next();
     if (k < 0.5 || !calm) {
@@ -523,8 +528,7 @@ export function furnish(site: Site): Tree[] {
     const scale = rng.next() < 0.07 ? rng.range(2.1, 3) : rng.range(0.9, 1.9);
     // One kind leads in each wood.
     const lead = kinds[Math.floor(noise2(x / 95 + 9, z / 95, ns + 14) * 0.999 * kinds.length)];
-    trees.push({ x, z, scale, yaw: rng.range(0, 6.28), kind: rng.next() < 0.7 ? lead : pick(kinds) });
-    obstacles.push({ kind: 'tree', x, z, y: at(x, z) + 2.2 * scale, hx: 0.3 * scale, hy: 2.2 * scale, hz: 0.3 * scale, yaw: 0, pitch: 0, breakable: false });
+    grow({ x, z, scale, yaw: rng.range(0, 6.28), kind: rng.next() < 0.7 ? lead : pick(kinds) });
   }
   for (let made = 0, tries = 0; made < total * 0.6 && tries < 6000; tries++) {
     const x = rng.range(-480, 480);

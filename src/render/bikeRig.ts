@@ -1,175 +1,175 @@
 import * as THREE from 'three';
 import type { Item } from '../items';
-import { Builder, RigMesh, mix, type V3 } from './rig';
+import { MODELS } from './bikes';
+import { Builder, RigMesh, mix, type Pt, type SlotPick, type V3 } from './rig';
+import { B, EXTRA, REST } from './skeleton';
 
-/** Bike and rider as one skinned mesh. +Z forward, +Y up, +X is the rider's left. */
-export const B = {
-  frame: 0, swing: 1, fork: 2, wheelR: 3, wheelF: 4,
-  pelvis: 5, torso: 6, head: 7,
-  armLU: 8, armLF: 9, armRU: 10, armRF: 11,
-  legLU: 12, legLF: 13, legRU: 14, legRF: 15,
-} as const;
-export const BONE_COUNT = 16;
+export * from './skeleton';
 
-export const SLOTS = ['body', 'accent', 'dark', 'metal', 'tyre', 'rim', 'spoke', 'seat', 'plate', 'jersey', 'jersey2', 'pants', 'boot', 'glove', 'helmet', 'visor', 'goggle'] as const;
+export const SLOTS = ['body', 'accent', 'dark', 'metal', 'tyre', 'rim', 'spoke', 'seat', 'plate', 'jersey', 'armour', 'pants', 'boot', 'glove', 'helmet', 'visor', 'lens',
+  // What only some bikes have: polished metal, lights, and up to three colours of their own
+  'chrome', 'brass', 'lamp', 'tail', 'fire', 'neon', 'own1', 'own2', 'own3'] as const;
 export type Palette = Record<(typeof SLOTS)[number], string>;
 export const DEFAULT_PALETTE: Palette = {
   body: '#ffc224', accent: '#ff6a2b', dark: '#2c2433', metal: '#a9a3b0', tyre: '#1e1922', rim: '#ff6a2b', spoke: '#a9a3b0', seat: '#38293f', plate: '#fff6e2',
-  jersey: '#1d9a93', jersey2: '#fff6e2', pants: '#2f3557', boot: '#f3ead8', glove: '#ff6a2b', helmet: '#fff6e2', visor: '#ff6a2b', goggle: '#241a2a',
+  jersey: '#1d9a93', armour: '#2c2838', pants: '#2f3557', boot: '#f3ead8', glove: '#ff6a2b', helmet: '#fff6e2', visor: '#ff6a2b', lens: '#14141c',
+  chrome: '#e6ecf5', brass: '#ffc860', lamp: '#fff0b8', tail: '#ff3b30', fire: '#ff9a1c', neon: '#ff6a2b', own1: '#ffffff', own2: '#ffffff', own3: '#ffffff',
 };
 
 const hex = (c: THREE.Color): string => '#' + c.getHexString();
+const luma = (c: string): number => new THREE.Color(c).getHSL({ h: 0, s: 0, l: 0 }).l;
 /** Colours of what is worn, spread over the parts they belong to. */
-export function paletteOf(worn: Record<'bike' | 'wheels' | 'suit' | 'helmet', Item>): Palette {
-  const { bike, wheels, suit, helmet } = worn;
+export function paletteOf(worn: Record<'model' | 'bike' | 'wheels' | 'suit' | 'helmet', Item>): Palette {
+  const { model, bike, wheels, suit, helmet } = worn;
   const [kit, second] = suit.colours;
   const [rim, tyre] = wheels.colours;
   return {
     ...DEFAULT_PALETTE,
     body: bike.colours[0], accent: bike.colours[1],
     rim, spoke: wheels.finish === 'plain' ? DEFAULT_PALETTE.spoke : rim, tyre: wheels.finish === 'plain' ? tyre : DEFAULT_PALETTE.tyre,
-    jersey: kit, jersey2: hex(new THREE.Color(kit).lerp(new THREE.Color('#ffffff'), 0.5)), pants: hex(new THREE.Color(kit).lerp(new THREE.Color('#2f3557'), 0.8)), glove: second,
+    jersey: kit, armour: hex(new THREE.Color('#262230').lerp(new THREE.Color(kit), 0.1)), pants: hex(new THREE.Color(kit).lerp(new THREE.Color('#2f3557'), 0.8)), glove: second,
     helmet: helmet.colours[0], visor: helmet.colours[1],
+    // Neon tubes shine in the second colour of the paint, but never dark.
+    neon: hex(new THREE.Color(bike.colours[bike.colours.length > 2 ? 2 : 1]).lerp(new THREE.Color('#ffffff'), luma(bike.colours[1]) < 0.12 && bike.colours.length < 3 ? 0.75 : 0.18)),
+    own1: model.colours[0], own2: model.colours[1] ?? model.colours[0], own3: model.colours[2] ?? model.colours[0],
   };
 }
 
-export const WHEEL = 0.36;
-export const REAR: V3 = [0, WHEEL, -0.72];
-export const FRONT: V3 = [0, WHEEL, 0.76];
-
-export const REST: V3[] = [];
-const set = (b: number, p: V3): void => void (REST[b] = p);
-set(B.frame, [0, 0.55, 0]);
-set(B.swing, [0, 0.5, -0.16]);
-set(B.fork, [0, 0.98, 0.44]);
-set(B.wheelR, REAR);
-set(B.wheelF, FRONT);
-set(B.pelvis, [0, 1.12, -0.22]);
-set(B.torso, [0, 1.2, -0.2]);
-set(B.head, [0, 1.74, 0.06]);
-for (const [s, u, f] of [[1, B.armLU, B.armLF], [-1, B.armRU, B.armRF]] as const) {
-  set(u, [0.2 * s, 1.64, 0.02]);
-  set(f, [0.4 * s, 1.42, 0.16]);
-}
-for (const [s, u, f] of [[1, B.legLU, B.legLF], [-1, B.legRU, B.legRF]] as const) {
-  set(u, [0.1 * s, 1.1, -0.2]);
-  set(f, [0.25 * s, 0.86, 0.16]);
-}
-export const HAND: V3 = [0.38, 1.17, 0.36];
-export const FOOT: V3 = [0.2, 0.46, -0.06];
-
-const at = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.BufferGeometry => {
-  g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
-  return g;
-};
-
-function buildBike(b: Builder): void {
-  for (const [bone, c, w] of [[B.wheelR, REAR, 0.085], [B.wheelF, FRONT, 0.065]] as const) {
-    b.shape(at(new THREE.TorusGeometry(WHEEL - w, w, 6, 16), c[0], c[1], c[2], 0, Math.PI / 2), bone, 'tyre');
-    for (let k = 0; k < 16; k++) {
-      // Knobbly tread, so you can see the wheel turn.
-      const a = (k / 16) * Math.PI * 2;
-      const g = new THREE.BoxGeometry(w * 1.7, 0.035, 0.05);
-      g.translate(0, WHEEL - 0.005, 0).rotateX(a).translate(c[0], c[1], c[2]);
-      b.shape(g, bone, 'tyre');
-    }
-    b.shape(at(new THREE.TorusGeometry(WHEEL - w * 2, 0.022, 4, 16), c[0], c[1], c[2], 0, Math.PI / 2), bone, 'rim');
-    for (let k = 0; k < 5; k++) {
-      const g = new THREE.BoxGeometry(0.018, (WHEEL - w * 2) * 2, 0.018);
-      g.rotateX((k / 5) * Math.PI).translate(c[0], c[1], c[2]);
-      b.shape(g, bone, 'spoke');
-    }
-    b.shape(at(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 8), c[0], c[1], c[2], 0, 0, Math.PI / 2), bone, 'metal');
+/** Part of a ring round the head: from one angle to the other, `out` metres from the middle, closed towards the shell inside it. `tuck` pulls the lower edge in. */
+function visorBand(b: Builder, turn: number, steps: number, y: (a: number) => [number, number], out: (a: number) => [number, number], slot: SlotPick, dip = 0.05, tuck = 0): void {
+  const at = (a: number, v: number, k: number): Pt => {
+    const [w, d] = out(a);
+    return { p: new THREE.Vector3(Math.sin(a) * (w - k), v, HEAD_Z + Math.cos(a) * (d - k)), bones: [B.head, 1] };
+  };
+  const inside = new THREE.Vector3(0, y(0)[0] / 2 + y(0)[1] / 2, HEAD_Z);
+  const quad = (p: Pt, q: Pt, r: Pt, s: Pt): void => {
+    b.tri(p, q, r, inside, slot);
+    b.tri(p, r, s, inside, slot);
+  };
+  for (let i = 0; i < steps; i++) {
+    const [a, c] = [(i / steps) * 2 - 1, ((i + 1) / steps) * 2 - 1].map((t) => t * turn);
+    const [al, ah] = y(a);
+    const [cl, ch] = y(c);
+    quad(at(a, al, tuck), at(c, cl, tuck), at(c, ch, 0), at(a, ah, 0));
+    quad(at(a, ah, 0), at(c, ch, 0), at(c, ch, dip), at(a, ah, dip));
+    quad(at(a, al, tuck), at(c, cl, tuck), at(c, cl, dip), at(a, al, dip));
   }
-  // Swingarm and chain guard
-  for (const s of [1, -1]) {
-    b.loft([{ c: [0.1 * s, 0.5, -0.12], w: 0.022, u: 0.04, bones: [B.swing, 1] }, { c: [0.11 * s, WHEEL, -0.76], w: 0.02, u: 0.03, bones: [B.swing, 1] }], 5, 'metal');
-    // Fork legs, with plastic guards
-    b.loft([{ c: [0.1 * s, 1.0, 0.44], w: 0.03, u: 0.03, bones: [B.fork, 1] }, { c: [0.1 * s, 0.66, 0.6], w: 0.028, u: 0.028, bones: [B.fork, 1] }, { c: [0.1 * s, WHEEL - 0.02, 0.75], w: 0.022, u: 0.022, bones: [B.fork, 1] }], 6, 'metal');
-    b.loft([{ c: [0.115 * s, 0.68, 0.61], w: 0.024, u: 0.05, bones: [B.fork, 1] }, { c: [0.115 * s, 0.4, 0.755], w: 0.02, u: 0.045, bones: [B.fork, 1] }], 5, 'body');
-    // Radiator shrouds, side panels
-    b.loft([{ c: [0.13 * s, 0.94, 0.0], w: 0.03, u: 0.07, bones: [B.frame, 1] }, { c: [0.17 * s, 0.9, 0.22], w: 0.03, u: 0.15, bones: [B.frame, 1] }, { c: [0.15 * s, 0.86, 0.4], w: 0.02, u: 0.05, bones: [B.frame, 1] }], 6, 'body');
-    b.loft([{ c: [0.11 * s, 0.84, -0.14], w: 0.02, u: 0.09, bones: [B.frame, 1] }, { c: [0.12 * s, 0.86, -0.36], w: 0.025, u: 0.12, bones: [B.frame, 1] }, { c: [0.09 * s, 0.9, -0.6], w: 0.02, u: 0.05, bones: [B.frame, 1] }], 6, 'accent');
-    // Handlebar halves and grips
-    b.loft([{ c: [0, 1.08, 0.42], w: 0.02, u: 0.02, bones: [B.fork, 1] }, { c: [0.2 * s, 1.16, 0.4], w: 0.02, u: 0.02, bones: [B.fork, 1] }], 5, 'dark');
-    b.box([0.33 * s, 1.17, 0.37], [0.13, 0.02, 0.02], B.fork, 'dark');
-    b.box([0.22 * s, 0.44, -0.06], [0.07, 0.018, 0.04], B.frame, 'metal');
-  }
-  // Fenders
-  b.loft([{ c: [0, 0.83, 0.42], w: 0.08, u: 0.025, bones: [B.fork, 1] }, { c: [0, 0.86, 0.72], w: 0.09, u: 0.022, bones: [B.fork, 1] }, { c: [0, 0.78, 1.08], w: 0.055, u: 0.015, bones: [B.fork, 1] }], 6, 'body');
-  b.loft([{ c: [0, 0.94, -0.5], w: 0.1, u: 0.035, bones: [B.frame, 1] }, { c: [0, 1.0, -0.82], w: 0.085, u: 0.025, bones: [B.frame, 1] }, { c: [0, 1.05, -1.1], w: 0.05, u: 0.015, bones: [B.frame, 1] }], 6, 'body');
-  b.box([0, 1.02, 0.56], [0.11, 0.12, 0.015], B.fork, 'plate', -0.42);
-  // Engine, frame, exhaust, tank, seat
-  b.box([0, 0.5, 0.04], [0.11, 0.14, 0.17], B.frame, 'dark');
-  b.box([0, 0.72, 0.08], [0.075, 0.12, 0.08], B.frame, 'metal', 0.25);
-  b.loft([{ c: [0, 0.98, 0.42], w: 0.045, u: 0.05, bones: [B.frame, 1] }, { c: [0, 0.66, 0.34], w: 0.04, u: 0.04, bones: [B.frame, 1] }, { c: [0, 0.38, 0.2], w: 0.04, u: 0.035, bones: [B.frame, 1] }], 6, 'accent');
-  b.loft([{ c: [0, 0.38, 0.22], w: 0.06, u: 0.03, bones: [B.frame, 1] }, { c: [0, 0.35, -0.16], w: 0.06, u: 0.03, bones: [B.frame, 1] }], 5, 'metal');
-  b.loft([{ c: [-0.13, 0.7, 0.2], w: 0.03, u: 0.03, bones: [B.frame, 1] }, { c: [-0.15, 0.72, -0.2], w: 0.035, u: 0.035, bones: [B.frame, 1] }], 6, 'metal');
-  b.loft([{ c: [-0.16, 0.74, -0.24], w: 0.05, u: 0.055, bones: [B.frame, 1] }, { c: [-0.16, 0.86, -0.72], w: 0.055, u: 0.06, bones: [B.frame, 1] }], 7, 'metal');
-  b.loft([{ c: [0, 1.0, 0.38], w: 0.07, u: 0.05, bones: [B.frame, 1] }, { c: [0, 1.02, 0.2], w: 0.12, u: 0.08, bones: [B.frame, 1] }, { c: [0, 0.98, -0.02], w: 0.1, u: 0.06, bones: [B.frame, 1] }], 7, 'body');
-  b.loft([{ c: [0, 1.01, 0.02], w: 0.085, u: 0.045, bones: [B.frame, 1] }, { c: [0, 1.0, -0.3], w: 0.1, u: 0.045, bones: [B.frame, 1] }, { c: [0, 1.02, -0.66], w: 0.08, u: 0.035, bones: [B.frame, 1] }], 6, 'seat');
+}
+const HEAD_Z = 0.06;
+
+/** A padded plate: part of a ball, squashed, turned and put in place. */
+function plate(b: Builder, at: V3, size: V3, turn: V3, bone: number, slot: string): void {
+  const g = new THREE.SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  g.scale(...size).rotateX(turn[0]).rotateY(turn[1]).rotateZ(turn[2]).translate(...at);
+  b.shape(g, bone, slot);
 }
 
 function buildRider(b: Builder): void {
-  b.loft([{ c: [0, 1.02, -0.24], w: 0.13, u: 0.13, bones: [B.pelvis, 1] }, { c: [0, 1.14, -0.22], w: 0.16, u: 0.13, bones: [B.pelvis, 1] }, { c: [0, 1.25, -0.18], w: 0.135, u: 0.1, bones: mix(B.pelvis, B.torso, 0.7) }], 7, 'pants');
+  const T = [B.torso, 1];
+  const H = [B.head, 1];
+  b.loft([{ c: [0, 1.02, -0.25], w: 0.14, u: 0.14, bones: [B.pelvis, 1] }, { c: [0, 1.13, -0.225], w: 0.165, u: 0.135, bones: [B.pelvis, 1] }, { c: [0, 1.23, -0.19], w: 0.14, u: 0.115, bones: mix(B.pelvis, B.torso, 0.7) }], 8, 'pants');
+  // Going up a body, `u` is the back and `d` the chest. Narrow at the waist, wide at the shoulders.
   b.loft(
     [
-      { c: [0, 1.19, -0.2], w: 0.155, u: 0.115, bones: [B.torso, 1] },
-      { c: [0, 1.33, -0.13], w: 0.15, u: 0.115, bones: [B.torso, 1] },
-      { c: [0, 1.52, -0.04], w: 0.2, u: 0.135, bones: [B.torso, 1] },
-      { c: [0, 1.65, 0.02], w: 0.17, u: 0.1, bones: [B.torso, 1] },
-      { c: [0, 1.71, 0.05], w: 0.065, u: 0.06, bones: [B.torso, 1] },
+      { c: [0, 1.19, -0.2], w: 0.14, u: 0.115, d: 0.1, bones: T },
+      { c: [0, 1.32, -0.14], w: 0.16, u: 0.12, d: 0.12, bones: T },
+      { c: [0, 1.48, -0.07], w: 0.212, u: 0.135, d: 0.14, bones: T },
+      { c: [0, 1.6, -0.01], w: 0.232, u: 0.125, d: 0.125, bones: T },
+      { c: [0, 1.68, 0.03], w: 0.155, u: 0.1, d: 0.09, bones: T },
+      { c: [0, 1.73, 0.045], w: 0.07, u: 0.065, bones: T },
     ],
-    8,
-    (m) => (m.y > 1.33 && m.y < 1.5 ? 'jersey2' : 'jersey'),
+    10,
+    'jersey',
   );
-  // Helmet: shell, chin bar, goggles, peak
+  b.loft([{ c: [0, 1.195, -0.2], w: 0.152, u: 0.128, d: 0.114, bones: T }, { c: [0, 1.24, -0.18], w: 0.155, u: 0.128, d: 0.116, bones: T }], 10, 'armour');
+  // Chest plate and back plate, with a spine in the second colour
+  b.loft([{ c: [0, 1.37, 0.005], w: 0.075, u: 0.04, d: 0.03, bones: T }, { c: [0, 1.46, 0.065], w: 0.145, u: 0.04, d: 0.034, bones: T }, { c: [0, 1.58, 0.105], w: 0.17, u: 0.04, d: 0.034, bones: T }, { c: [0, 1.65, 0.1], w: 0.105, u: 0.04, d: 0.025, bones: T }], 8, 'armour');
+  for (const [y, z, w] of [[1.565, 0.124, 0.115], [1.505, 0.106, 0.085], [1.45, 0.082, 0.055]]) {
+    const v = new THREE.Shape([[-w, 0.03], [0, -0.022], [w, 0.03], [w, 0.052], [0, 0.004], [-w, 0.052]].map(([p, q]) => new THREE.Vector2(p, q)));
+    b.shape(new THREE.ExtrudeGeometry(v, { depth: 0.024, bevelEnabled: false }).rotateX(0.34).translate(0, y, z), B.torso, 'glove');
+  }
+  // The knot of the scarf
+  b.loft([{ c: [0, 1.672, 0.035], w: 0.15, u: 0.135, d: 0.125, bones: T }, { c: [0, 1.708, 0.045], w: 0.138, u: 0.13, d: 0.12, bones: T }, { c: [0, 1.732, 0.05], w: 0.1, u: 0.1, d: 0.08, bones: T }], 10, 'glove');
+  b.loft([{ c: [0, 1.27, -0.265], w: 0.055, u: 0.028, bones: T }, { c: [0, 1.41, -0.215], w: 0.115, u: 0.034, bones: T }, { c: [0, 1.56, -0.14], w: 0.175, u: 0.034, bones: T }, { c: [0, 1.66, -0.07], w: 0.12, u: 0.03, bones: T }], 8, 'armour');
+  for (const [y, z, w] of [[1.3, -0.275, 0.032], [1.38, -0.25, 0.045], [1.46, -0.215, 0.058], [1.54, -0.176, 0.07]]) b.box([0, y, z], [w, 0.022, 0.018], B.torso, 'glove', 0.46);
+
+  // Helmet: a round shell, a jaw that runs all the way round, goggles of dark glass, and a peak
   b.loft(
     [
-      { c: [0, 1.72, 0.05], w: 0.09, u: 0.1, d: 0.09, bones: [B.head, 1] },
-      { c: [0, 1.82, 0.075], w: 0.135, u: 0.15, d: 0.13, bones: [B.head, 1] },
-      { c: [0, 1.94, 0.07], w: 0.138, u: 0.14, d: 0.145, bones: [B.head, 1] },
-      { c: [0, 2.03, 0.05], w: 0.09, u: 0.09, d: 0.1, bones: [B.head, 1] },
+      { c: [0, 1.705, 0.05], w: 0.092, u: 0.105, d: 0.07, bones: H },
+      { c: [0, 1.775, 0.055], w: 0.134, u: 0.15, d: 0.115, bones: H },
+      { c: [0, 1.865, 0.06], w: 0.156, u: 0.166, d: 0.145, bones: H },
+      { c: [0, 1.955, 0.055], w: 0.147, u: 0.157, d: 0.145, bones: H },
+      { c: [0, 2.012, 0.05], w: 0.107, u: 0.115, d: 0.108, bones: H },
+      { c: [0, 2.034, 0.048], w: 0.05, u: 0.055, bones: H },
     ],
-    8,
+    12,
     'helmet',
   );
-  b.loft([{ c: [0, 1.79, 0.16], w: 0.1, u: 0.05, bones: [B.head, 1] }, { c: [0, 1.78, 0.3], w: 0.06, u: 0.045, bones: [B.head, 1] }], 6, 'helmet');
-  b.box([0, 1.89, 0.175], [0.115, 0.045, 0.05], B.head, 'goggle');
-  b.loft([{ c: [0, 1.99, 0.12], w: 0.12, u: 0.02, bones: [B.head, 1] }, { c: [0, 2.03, 0.35], w: 0.085, u: 0.012, bones: [B.head, 1] }], 6, 'visor');
+  const front = (a: number): number => Math.max(0, Math.cos(a)) ** 2;
+  visorBand(b, 1.62, 10, (a) => [1.706 + front(a) * 0.024, 1.8 - front(a) * 0.006], (a) => [0.154, 0.13 + front(a) * 0.11], 'helmet', 0.08, 0.034);
+  visorBand(b, 0.6, 4, () => [1.75, 1.774], (a) => [0.15, 0.131 + front(a) * 0.107], 'armour', 0.03, 0.008);
+  const eye = (edge: number) => (a: number): [number, number] => [1.822 + (1 - front(a)) * 0.022 + 0.02 * Math.exp(-((a / 0.2) ** 2)) - edge, 1.932 - (1 - front(a)) * 0.026 + edge];
+  visorBand(b, 1.42, 14, eye(0.014), () => [0.164, 0.163], 'armour');
+  visorBand(b, 1.27, 14, eye(0), () => [0.168, 0.171], 'lens', 0.02);
+  visorBand(b, Math.PI, 14, () => [1.858, 1.896], (a) => [0.163, Math.cos(a) > 0 ? 0.125 : 0.172], 'visor', 0.03);
+  b.loft([{ c: [0, 1.965, 0.12], w: 0.142, u: 0.022, bones: H }, { c: [0, 2.004, 0.235], w: 0.124, u: 0.017, bones: H }, { c: [0, 2.024, 0.325], w: 0.074, u: 0.009, bones: H }], 6, 'visor');
+  for (const s of [1, -1]) b.loft([{ c: [0.07 * s, 1.99, 0.1], w: 0.017, u: 0.03, bones: H }, { c: [0.078 * s, 2.0, -0.04], w: 0.02, u: 0.024, bones: H }, { c: [0.074 * s, 1.95, -0.135], w: 0.012, u: 0.012, bones: H }], 5, 'visor');
 
   for (const [s, U, F] of [[1, B.armLU, B.armLF], [-1, B.armRU, B.armRF]] as const) {
     b.loft(
       [
-        { c: [0.18 * s, 1.66, 0.01], w: 0.06, u: 0.065, bones: [U, 1] },
-        { c: [0.3 * s, 1.54, 0.09], w: 0.054, u: 0.058, bones: [U, 1] },
-        { c: [0.4 * s, 1.42, 0.16], w: 0.047, u: 0.05, bones: mix(U, F, 0.5) },
-        { c: [0.39 * s, 1.24, 0.31], w: 0.036, u: 0.038, bones: [F, 1] },
+        { c: [0.2 * s, 1.655, 0.01], w: 0.075, u: 0.075, bones: [U, 1] },
+        { c: [0.335 * s, 1.56, 0.07], w: 0.069, u: 0.07, bones: [U, 1] },
+        { c: [0.45 * s, 1.45, 0.14], w: 0.056, u: 0.058, bones: mix(U, F, 0.5) },
+        { c: [0.435 * s, 1.35, 0.23], w: 0.055, u: 0.056, bones: [F, 1] },
+        { c: [0.395 * s, 1.235, 0.315], w: 0.04, u: 0.042, bones: [F, 1] },
       ],
-      6,
+      7,
       'jersey',
     );
-    b.box([0.38 * s, 1.185, 0.355], [0.045, 0.045, 0.045], F, 'glove', 0.5);
+    plate(b, [0.25 * s, 1.632, 0.022], [0.108, 0.075, 0.112], [0, 0, -0.62 * s], U, 'armour');
+    plate(b, [0.262 * s, 1.655, 0.024], [0.066, 0.056, 0.068], [0, 0, -0.62 * s], U, 'glove');
+    plate(b, [0.468 * s, 1.44, 0.12], [0.052, 0.04, 0.062], [-0.5, 0, -1.15 * s], F, 'armour');
+    b.loft([{ c: [0.402 * s, 1.262, 0.295], w: 0.053, u: 0.054, bones: [F, 1] }, { c: [0.388 * s, 1.215, 0.335], w: 0.047, u: 0.048, bones: [F, 1] }], 6, 'armour');
+    b.box([0.38 * s, 1.18, 0.362], [0.05, 0.046, 0.05], F, 'glove', 0.5);
   }
   for (const [s, U, F] of [[1, B.legLU, B.legLF], [-1, B.legRU, B.legRF]] as const) {
     b.loft(
       [
-        { c: [0.09 * s, 1.12, -0.21], w: 0.085, u: 0.095, bones: [U, 1] },
-        { c: [0.17 * s, 0.99, -0.02], w: 0.08, u: 0.085, bones: [U, 1] },
-        { c: [0.25 * s, 0.86, 0.16], w: 0.063, u: 0.068, bones: mix(U, F, 0.5) },
-        { c: [0.24 * s, 0.74, 0.11], w: 0.058, u: 0.062, bones: [F, 1] },
+        { c: [0.095 * s, 1.11, -0.22], w: 0.095, u: 0.108, bones: [U, 1] },
+        { c: [0.175 * s, 0.99, -0.02], w: 0.09, u: 0.096, bones: [U, 1] },
+        { c: [0.25 * s, 0.86, 0.155], w: 0.07, u: 0.075, bones: mix(U, F, 0.5) },
+        { c: [0.24 * s, 0.73, 0.1], w: 0.066, u: 0.07, bones: [F, 1] },
       ],
-      6,
+      7,
       'pants',
     );
-    b.loft([{ c: [0.24 * s, 0.78, 0.13], w: 0.066, u: 0.07, bones: [F, 1] }, { c: [0.22 * s, 0.62, 0.04], w: 0.056, u: 0.06, bones: [F, 1] }, { c: [0.2 * s, 0.49, -0.04], w: 0.045, u: 0.05, bones: [F, 1] }], 6, 'boot');
-    b.box([0.2 * s, 0.5, 0.02], [0.045, 0.04, 0.12], F, 'boot');
+    plate(b, [0.255 * s, 0.862, 0.19], [0.074, 0.062, 0.088], [1.15, 0, 0], F, 'armour');
+    b.loft([{ c: [0.24 * s, 0.775, 0.12], w: 0.079, u: 0.084, bones: [F, 1] }, { c: [0.225 * s, 0.66, 0.055], w: 0.071, u: 0.076, bones: [F, 1] }, { c: [0.2 * s, 0.5, -0.045], w: 0.055, u: 0.062, bones: [F, 1] }], 7, 'boot');
+    b.loft([{ c: [0.2 * s, 0.515, -0.115], w: 0.05, u: 0.05, bones: [F, 1] }, { c: [0.2 * s, 0.51, 0.02], w: 0.055, u: 0.052, bones: [F, 1] }, { c: [0.2 * s, 0.492, 0.15], w: 0.045, u: 0.034, bones: [F, 1] }], 7, 'boot');
+    b.box([0.2 * s, 0.458, 0.015], [0.056, 0.014, 0.145], F, 'dark');
+    for (const [y, z, w] of [[0.7, 0.078, 0.078], [0.61, 0.024, 0.07]]) b.box([0.222 * s, y, z], [w, 0.015, 0.082], F, 'glove', -0.5);
   }
 }
 
+const built = new Map<string, Builder>();
+/** One bike with the rider on it. Models are built once and shared. */
+function shapeOf(model: string): Builder {
+  let b = built.get(model);
+  if (!b) {
+    built.set(model, (b = new Builder(SLOTS)));
+    (MODELS[model] ?? MODELS.dirt).build(b);
+    buildRider(b);
+  }
+  return b;
+}
+const restOf = (model: string): V3[] => [...REST, ...Array.from({ length: EXTRA }, (_, i): V3 => MODELS[model]?.rest?.[i] ?? [0, 0, 0])];
+
 export function makeBike(palette: Palette = DEFAULT_PALETTE): RigMesh {
-  const b = new Builder(SLOTS);
-  buildBike(b);
-  buildRider(b);
-  return new RigMesh(b, REST, SLOTS, palette);
+  return new RigMesh(shapeOf('dirt'), restOf('dirt'), SLOTS, palette);
+}
+/** Puts the rider on another bike. */
+export function swapBike(rig: RigMesh, model: string): void {
+  rig.shape(shapeOf(model), restOf(model));
 }

@@ -4,11 +4,11 @@ import { clamp } from './dmath';
 export interface SimInput {
   steer: number; // -1 left .. 1 right
   throttle: number; // 0..1
-  brake: number; // 0..1; in the air this flips forwards
+  brake: number; // 0..1
   boost: boolean; // held
   drift: boolean; // held
-  jump: boolean; // a press jumps; pressed again in the air and held, it flips backwards
-  flip: number; // the stick, in the air only: 1 flips backwards, -1 forwards, 0 neither
+  jump: boolean; // a press jumps
+  flip: number; // in the air only: 1 flips backwards, -1 forwards, 0 neither
 }
 
 export function quantise(input: SimInput): void {

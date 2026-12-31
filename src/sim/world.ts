@@ -1,7 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
+import { SQUARE, boulder } from './ball';
 import { dcos, dsin } from './dmath';
 
-export type ObstacleKind = 'fence' | 'log' | 'rock' | 'wall' | 'tree' | 'deck' | 'post' | 'crate' | 'barrel' | 'bale' | 'sign';
+export type ObstacleKind = 'fence' | 'log' | 'rock' | 'wall' | 'tree' | 'deck' | 'post' | 'crate' | 'barrel' | 'bale' | 'sign' | 'hull';
 
 export interface Obstacle {
   kind: ObstacleKind;
@@ -13,6 +14,9 @@ export interface Obstacle {
   hz: number;
   yaw: number;
   pitch: number;
+  roll?: number;
+  /** Corners of a hull, from its centre, as x, y, z. */
+  points?: number[];
   /** Fences and crates give way; everything else is solid. */
   breakable: boolean;
   /** Which version to draw. 'none' is drawn by something else. */
@@ -62,7 +66,7 @@ export class World {
   readonly half: number;
   readonly broken: Uint8Array;
   /** Results of the last `gather` call. */
-  readonly near = new Int32Array(64);
+  readonly near = new Int32Array(512);
   nearCount = 0;
 
   private readonly rapier: RAPIER.World;
@@ -71,31 +75,38 @@ export class World {
   private readonly bucketDim: number;
   private readonly stamp: Int32Array;
   private stampId = 0;
+  /** Middle and half size of the upright box round each obstacle: x, y, z, then the same again. */
+  private readonly bounds: Float64Array;
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
 
   constructor(readonly data: WorldData) {
     this.half = (data.cells * data.cellSize) / 2;
     this.broken = new Uint8Array(data.obstacles.length);
     this.stamp = new Int32Array(data.obstacles.length);
+    this.bounds = new Float64Array(data.obstacles.length * 6);
     this.rapier = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.bucketDim = Math.ceil((this.half * 2) / GRID);
     const lists: number[][] = Array.from({ length: this.bucketDim * this.bucketDim }, () => []);
 
     data.obstacles.forEach((o, i) => {
+      const points = o.points ?? (o.kind === 'rock' ? boulder(o.hx, o.hy, o.hz, i, SQUARE).flat() : null);
       const desc =
-        o.kind === 'log'
+        (points && RAPIER.ColliderDesc.convexHull(Float32Array.from(points))) ??
+        (o.kind === 'log'
           ? RAPIER.ColliderDesc.cylinder(o.hx, o.hy)
           : o.kind === 'tree' || o.kind === 'post'
             ? RAPIER.ColliderDesc.cylinder(o.hy, o.hx)
-            : RAPIER.ColliderDesc.cuboid(o.hx, o.hy, o.hz);
-      desc.setTranslation(o.x, o.y, o.z).setRotation(obstacleQuat(o));
+            : RAPIER.ColliderDesc.cuboid(o.hx, o.hy, o.hz));
+      const q = obstacleQuat(o);
+      desc.setTranslation(o.x, o.y, o.z).setRotation(q);
       this.colliders.push(this.rapier.createCollider(desc));
 
-      const r = Math.sqrt(o.hx * o.hx + o.hz * o.hz) + 0.1;
-      const x0 = this.bucket(o.x - r);
-      const x1 = this.bucket(o.x + r);
-      const z0 = this.bucket(o.z - r);
-      const z1 = this.bucket(o.z + r);
+      const [mx, my, mz, ex, ey, ez] = boxRound(o, q, points);
+      this.bounds.set([mx, my, mz, ex, ey, ez], i * 6);
+      const x0 = this.bucket(mx - ex - 0.1);
+      const x1 = this.bucket(mx + ex + 0.1);
+      const z0 = this.bucket(mz - ez - 0.1);
+      const z1 = this.bucket(mz + ez + 0.1);
       for (let bz = z0; bz <= z1; bz++) for (let bx = x0; bx <= x1; bx++) lists[bz * this.bucketDim + bx].push(i);
     });
     this.buckets = lists.map((l) => Int32Array.from(l));
@@ -111,6 +122,28 @@ export class World {
 
   collider(i: number): RAPIER.Collider {
     return this.colliders[i];
+  }
+
+  /** Highest point of an obstacle. */
+  topOf(i: number): number {
+    return this.bounds[i * 6 + 1] + this.bounds[i * 6 + 4];
+  }
+  /** False if an obstacle is certainly out of reach of something `r` metres round (x, z) and between y0 and y1. */
+  close(i: number, x: number, z: number, r: number, y0: number, y1: number): boolean {
+    const b = this.bounds;
+    const k = i * 6;
+    const dx = x - b[k];
+    const dz = z - b[k + 2];
+    return (dx < 0 ? -dx : dx) < b[k + 3] + r && (dz < 0 ? -dz : dz) < b[k + 5] + r && y0 < b[k + 1] + b[k + 4] && y1 > b[k + 1] - b[k + 4];
+  }
+  /** Where something falling at (x, z) from a height of `y` comes down on an obstacle. Null if it misses it, or is inside it. */
+  topAt(i: number, x: number, z: number, y: number): number | null {
+    const { ray } = this;
+    ray.origin.x = x;
+    ray.origin.y = y;
+    ray.origin.z = z;
+    const t = this.colliders[i].castRay(ray, 60, true);
+    return t > 0 ? y - t : null;
   }
 
   private bucket(v: number): number {
@@ -131,7 +164,7 @@ export class World {
         const list = this.buckets[bz * this.bucketDim + bx];
         for (let k = 0; k < list.length; k++) {
           const i = list[k];
-          if (this.stamp[i] === id || this.broken[i] || this.nearCount >= 64) continue;
+          if (this.stamp[i] === id || this.broken[i] || this.nearCount >= this.near.length) continue;
           this.stamp[i] = id;
           this.near[this.nearCount++] = i;
         }
@@ -140,12 +173,7 @@ export class World {
   }
 
   terrainHeight(x: number, z: number): number {
-    const { cells, cellSize, heights } = this.data;
-    let gx = (x + this.half) / cellSize;
-    let gz = (z + this.half) / cellSize;
-    gx = gx < 0 ? 0 : gx > cells - 0.0001 ? cells - 0.0001 : gx;
-    gz = gz < 0 ? 0 : gz > cells - 0.0001 ? cells - 0.0001 : gz;
-    return across(heights, cells, gx, gz);
+    return terrainAt(this.data, x, z);
   }
 
   /** The land under somebody at a height of `maxY` or less: the hilltop if they are up there, the floor of the cave if not. */
@@ -176,18 +204,9 @@ export class World {
       const i = this.near[k];
       const o = obstacles[i];
       if (o.breakable || o.kind === 'tree' || o.kind === 'post') continue;
-      const dx = x - o.x;
-      const dz = z - o.z;
-      if (dx * dx + dz * dz > o.hx * o.hx + o.hz * o.hz + 0.01) continue;
-      const ray = this.ray;
-      ray.origin.x = x;
-      ray.origin.y = maxY + 0.01;
-      ray.origin.z = z;
-      const t = this.colliders[i].castRay(ray, 60, false);
-      if (t >= 0) {
-        const y = ray.origin.y - t;
-        if (y > h && y <= maxY) h = y;
-      }
+      if (!this.close(i, x, z, 0.01, h, maxY)) continue;
+      const y = this.topAt(i, x, z, maxY + 0.01);
+      if (y !== null && y > h && y <= maxY) h = y;
     }
     return h;
   }
@@ -218,6 +237,38 @@ export class World {
   }
 }
 
+/** Height of the bare land. */
+export function terrainAt({ cells, cellSize, heights }: WorldData, x: number, z: number): number {
+  const half = (cells * cellSize) / 2;
+  let gx = (x + half) / cellSize;
+  let gz = (z + half) / cellSize;
+  gx = gx < 0 ? 0 : gx > cells - 0.0001 ? cells - 0.0001 : gx;
+  gz = gz < 0 ? 0 : gz > cells - 0.0001 ? cells - 0.0001 : gz;
+  return across(heights, cells, gx, gz);
+}
+
+/** Middle and half size of the upright box round an obstacle. */
+function boxRound(o: Obstacle, q: { x: number; y: number; z: number; w: number }, points: number[] | null): number[] {
+  // Rows of the turning matrix
+  const m = [
+    [1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.y - q.z * q.w), 2 * (q.x * q.z + q.y * q.w)],
+    [2 * (q.x * q.y + q.z * q.w), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z - q.x * q.w)],
+    [2 * (q.x * q.z - q.y * q.w), 2 * (q.y * q.z + q.x * q.w), 1 - 2 * (q.x * q.x + q.y * q.y)],
+  ];
+  const at = [o.x, o.y, o.z];
+  if (!points) return [...at, ...m.map((r) => (o.kind === 'log' ? Math.abs(r[0]) * o.hy + Math.abs(r[1]) * o.hx + Math.abs(r[2]) * o.hy : Math.abs(r[0]) * o.hx + Math.abs(r[1]) * o.hy + Math.abs(r[2]) * o.hz))];
+  const ends = m.map((r) => {
+    let [lo, hi] = [1e9, -1e9];
+    for (let i = 0; i < points.length; i += 3) {
+      const v = r[0] * points[i] + r[1] * points[i + 1] + r[2] * points[i + 2];
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+    return [lo, hi];
+  });
+  return [...ends.map(([lo, hi], k) => at[k] + (lo + hi) / 2), ...ends.map(([lo, hi]) => (hi - lo) / 2)];
+}
+
 /** Height between grid points. Same diagonal as the rendered mesh, so wheels sit exactly on the visible ground. */
 function across(h: Float32Array, cells: number, gx: number, gz: number): number {
   const ix = Math.floor(gx);
@@ -233,7 +284,7 @@ function across(h: Float32Array, cells: number, gx: number, gz: number): number 
   return fx + fz <= 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fz : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
 }
 
-/** Yaw about Y, then pitch about local X. Logs lie along local X. */
+/** Yaw about Y, then pitch about local X, then roll about local Z. Logs lie along local X. */
 export function obstacleQuat(o: Obstacle): { x: number; y: number; z: number; w: number } {
   const cy = dcos(o.yaw / 2);
   const sy = dsin(o.yaw / 2);
@@ -243,5 +294,9 @@ export function obstacleQuat(o: Obstacle): { x: number; y: number; z: number; w:
   }
   const cx = dcos(o.pitch / 2);
   const sx = dsin(o.pitch / 2);
-  return { x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx };
+  const [a, b, c, w] = [cy * sx, sy * cx, -sy * sx, cy * cx];
+  if (!o.roll) return { x: a, y: b, z: c, w };
+  const cz = dcos(o.roll / 2);
+  const sz = dsin(o.roll / 2);
+  return { x: a * cz + b * sz, y: b * cz - a * sz, z: c * cz + w * sz, w: w * cz - c * sz };
 }

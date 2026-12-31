@@ -4,26 +4,31 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#241a2a" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <meta name="apple-mobile-web-app-title" content="Bikle" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 44'%3E%3Ccircle cx='20' cy='22' r='15' fill='none' stroke='%23ffb534' stroke-width='9'/%3E%3Ccircle cx='20' cy='22' r='4' fill='%23ffb534'/%3E%3C/svg%3E" />
     <title>Bikle</title>
   </head>
   <body>
     <canvas id="view" tabindex="-1" aria-label="Game view"></canvas>
     <div id="hud">
-      <div id="names" aria-hidden="true"></div>
-      <div class="time"><b id="clock">0:00.000</b><span id="best"></span></div>
+      <div id="names" translate="no" aria-hidden="true"></div>
+      <div class="time"><b id="clock" translate="no">0:00.000</b><span id="best"></span></div>
       <div class="mini" id="mini" hidden></div>
       <div class="goal" id="goal"><span id="goal-dist"></span><i></i></div>
-      <div class="pace"><b><i id="kmh" style="font-style:normal">0</i><small>km/h</small></b></div>
-      <div class="result" id="result" hidden><b id="result-time"></b><span id="result-note"></span><p class="place" id="result-place" style="margin:0"></p><p class="pay" id="result-pay"></p><em id="result-again"></em></div>
+      <div class="pace"><b><i id="kmh" translate="no" style="font-style:normal">0</i><small id="unit">km/h</small></b></div>
       <div class="call" id="call" role="status"></div>
       <div class="toast" id="toast" role="status"></div>
       <div class="keys" id="keys"></div>
     </div>
     <div id="touch" hidden></div>
+    <div id="zoom" aria-hidden="true"></div>
+    <div id="pressed" aria-hidden="true" hidden></div>
     <div id="film" role="group" aria-label="Replay" hidden></div>
     <div class="corner"><button id="t-camera">Camera</button><button id="t-restart">Restart</button><button id="t-pause">Pause</button></div>
-    <pre id="debug" hidden></pre>
+    <div id="fps" translate="no" aria-hidden="true" hidden></div>
+    <pre id="debug" translate="no" hidden></pre>
     <div id="tools"></div>
     <main id="menu" data-page="home"><div id="brand"></div><div class="sheet" id="sheet"><p class="lede">Starting Bikle…</p></div><aside id="pit" aria-label="Today’s quests"></aside></main>
     <script type="module" src="/src/main.ts"></script>

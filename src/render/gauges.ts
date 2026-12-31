@@ -137,13 +137,13 @@ export class Gauges {
     this.flashColour.set(colour).convertLinearToSRGB();
   }
 
-  update(dt: number, w: number, h: number, boost: number, boosting: number, atTop: boolean): void {
+  update(dt: number, w: number, h: number, boost: number, boosting: number, atTop: boolean, size = 1): void {
     const small = Math.min(w, h) < 520;
-    const px = small ? 40 : 54;
+    const px = (small ? 40 : 54) * size;
     const u = this.tank.material.uniforms;
     // Phones keep the bottom of the screen for thumbs, so the gauge moves to the top.
-    if (atTop) u.rect.value.set(-(px + 6) / (w / 2), 1 - ((px + 12) * 2) / h, (px * 2) / w, (px * 2) / h);
-    else u.rect.value.set((w * 0.5 > 420 ? 250 : 150) / (w / 2), -1 + ((px + 26) * 2) / h, (px * 2) / w, (px * 2) / h);
+    if (atTop) u.rect.value.set(-(px + 6 * size) / (w / 2), 1 - ((px + 12 * size) * 2) / h, (px * 2) / w, (px * 2) / h);
+    else u.rect.value.set(((w * 0.5 > 420 ? 250 : 150) * size) / (w / 2), -1 + ((px + 26 * size) * 2) / h, (px * 2) / w, (px * 2) / h);
     u.boost.value = boost;
     u.firing.value = boosting;
     this.flash = Math.max(0, this.flash - dt * 2.5);

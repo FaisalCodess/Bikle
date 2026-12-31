@@ -3,6 +3,7 @@ import { DT } from '../sim/tuning';
 import { World, type Obstacle } from '../sim/world';
 import { rideAlong } from './cuts';
 import { generateMap, type MapData } from './map';
+import { solidify } from './shape/solidify';
 import { roadless, type MapSpec } from './spec';
 
 export interface Found { map: MapData; attempt: number; roadTicks: number; world: World }
@@ -48,7 +49,7 @@ function proveRamps(map: MapData): World {
   const bad = map.obstacles.filter((o) => o.look === 'ramp' && !own(o) && !(clearsRamp(world, o, 34) && clearsRamp(world, o, 30)));
   if (bad.length === 0) return world;
   world.dispose();
-  map.obstacles = map.obstacles.filter((o) => !bad.includes(o));
   map.props = map.props.filter((p) => p.kind !== 'wreck' || !bad.some((o) => (p.x - o.x) ** 2 + (p.z - o.z) ** 2 < 100));
+  solidify(map, map.obstacles.slice(0, map.placed).filter((o) => !bad.includes(o)));
   return new World(map);
 }

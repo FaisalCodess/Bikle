@@ -9,6 +9,7 @@ import { planCuts, type Cut } from './cuts';
 import { FIRST, LAST, RUNOFF, planEnds, type Ends } from './ends';
 import { furnish } from './furnish';
 import { stepStones } from './hops';
+import { solidify } from './shape/solidify';
 
 export { heading, radiusAt };
 
@@ -26,6 +27,8 @@ export interface Stretch { kind: 'bridge' | 'cave' | 'village' | 'gate'; from: n
 export interface Pond { x: number; z: number; r: number; level: number; fire?: boolean }
 
 export interface MapData extends WorldData {
+  /** How many of the obstacles were placed one by one. The rest belong to what is built: see `solidify`. */
+  placed: number;
   spec: MapSpec;
   theme: Theme;
   layout: Layout;
@@ -841,9 +844,11 @@ export function generateMap(spec: MapSpec, attempt = 0): MapData | null {
 
   const water: WaterZone[] = [{ minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF, level: SEA }];
   for (const p of ponds) water.push({ minX: p.x - p.r, maxX: p.x + p.r, minZ: p.z - p.r, maxZ: p.z + p.r, level: p.level, round: true });
-  return {
-    spec, theme, layout, route, shore, cells: CELLS, cellSize: CELL, heights, roof: { top, cell: roofed, mouths: Float32Array.from(mouths) }, surface, edge, paved, obstacles, trees, props: kit.props, road, roadY: ry, roadHalf: rules.half, gaps, stretches, ends, cuts, ponds, spawn, goal, water, landmark,
+  const map: MapData = {
+    spec, theme, layout, route, shore, cells: CELLS, cellSize: CELL, heights, roof: { top, cell: roofed, mouths: Float32Array.from(mouths) }, surface, edge, paved, obstacles, placed: obstacles.length, trees, props: kit.props, road, roadY: ry, roadHalf: rules.half, gaps, stretches, ends, cuts, ponds, spawn, goal, water, landmark,
     direct: Math.sqrt((goal.x - spawn.x) ** 2 + (goal.z - spawn.z) ** 2),
     roadLength: (gi - 6) * STEP,
   };
+  solidify(map, obstacles);
+  return map;
 }

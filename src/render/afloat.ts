@@ -5,7 +5,7 @@ import { HALF, type MapData } from '../gen/map';
 import { Rng, noise2 } from '../sim/rng';
 import { Mesher } from './mesher';
 import { coloured, sway } from './plants';
-import { drawSet } from './setMesh';
+import { drawSet } from '../gen/shape/sets';
 
 const WHITE = '#fbf6ee';
 const INK = '#2c2433';

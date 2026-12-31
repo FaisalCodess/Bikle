@@ -1,7 +1,7 @@
 import { Rng } from '../sim/rng';
 
 /** Raise this whenever a change would alter existing maps. Best times and ghosts are stored per version. */
-export const GEN_VERSION = 5;
+export const GEN_VERSION = 6;
 export const THEMES = ['meadow', 'copper', 'desert', 'frost', 'ember', 'blossom', 'jungle', 'moor'] as const;
 export type Theme = (typeof THEMES)[number];
 export const THEME_NAMES: Record<Theme, string> = { meadow: 'Green coast', copper: 'Copper woods', desert: 'Red desert', frost: 'Frozen isle', ember: 'Lava field', blossom: 'Blossom valley', jungle: 'Palm jungle', moor: 'Violet moor' };
